@@ -63,3 +63,17 @@ describe("directions", () => {
     expect(q.choices.find((c) => c.id === "correct")).toBeTruthy();
   });
 });
+
+describe("verb distractors", () => {
+  it("never offer a progressive (ている) form for existence verbs", () => {
+    for (const id of ["verb-aru", "verb-iru"]) {
+      for (const rng of [() => 0.1, () => 0.5, () => 0.9, Math.random]) {
+        const qs = sections.verbs.questions([id], rng);
+        expect(qs.length).toBeGreaterThan(0);
+        for (const q of qs) {
+          expect(q.choices.some((c) => /てい(る|ます)$/.test(c.label))).toBe(false);
+        }
+      }
+    }
+  });
+});

@@ -39,7 +39,8 @@ function normalize(v: unknown): ProgressState | null {
   if (!isObj(v) || v.version !== 2 || !isObj(v.sections)) return null;
   const out = emptyProgress();
   for (const s of SECTIONS) {
-    const sec = v.sections[s];
+    // A missing section (e.g. added in a later version) starts empty; a wrong type is still corrupt.
+    const sec = v.sections[s] ?? {};
     if (!isObj(sec)) return null;
     for (const [id, raw] of Object.entries(sec)) {
       if (!isObj(raw)) continue;

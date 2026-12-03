@@ -89,8 +89,15 @@ describe("loadProgress / saveProgress", () => {
     expect(loadProgress(s).sections.verbs.taberu.state).toBe("known");
     expect(base.map.has(LEGACY_VERB_KEY)).toBe(true);
   });
-  it.each(["null", '{"version":2}', '{"version":2,"sections":{"verbs":{}}}', "[]"])("invalid shape %s -> empty", (raw) => {
+  it.each(["null", '{"version":2}', '{"version":2,"sections":{"verbs":[]}}', "[]"])("invalid shape %s -> empty", (raw) => {
     expect(loadProgress(memStore({ [PROGRESS_KEY]: raw }))).toEqual(emptyProgress());
+  });
+  it("missing section defaults to empty and keeps the others", () => {
+    const raw = JSON.stringify({ version: 2, sections: { verbs: { a: { state: "known", streak: 1, seen: 2, wrong: 0 } } } });
+    const p = loadProgress(memStore({ [PROGRESS_KEY]: raw }));
+    expect(p.sections.verbs.a).toEqual({ state: "known", streak: 1, seen: 2, wrong: 0 });
+    expect(p.sections.adjectives).toEqual({});
+    expect(p.sections.kanji).toEqual({});
   });
   it("normalizes bad entries", () => {
     const raw = JSON.stringify({ version: 2, sections: { verbs: { a: { state: "x", streak: "n", seen: null } }, adjectives: {}, kanji: {} } });

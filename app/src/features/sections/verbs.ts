@@ -166,18 +166,18 @@ function verbHintFormLabel(target: VerbFormTarget, politeness?: VerbPoliteness) 
   }
 
   if (target === "tai") {
-    return "Tallo MASU + たいです";
+    return "Raíz MASU + たいです";
   }
 
   if (target === "mashou") {
-    return "Tallo MASU + ましょう";
+    return "Raíz MASU + ましょう";
   }
 
   if (target === "masen-ka") {
-    return "Tallo MASU + ませんか";
+    return "Raíz MASU + ませんか";
   }
 
-  return "Tallo MASU + ながら";
+  return "Raíz MASU + ながら";
 }
 
 function buildVerbExplanation(
@@ -230,7 +230,9 @@ const items = (): StudyItem[] =>
 
 function buildQuestion(verb: VerbCatalogEntry, target: VerbFormTarget, politeness: VerbPoliteness | undefined, rng: Rng): ExamQuestion {
   const correct = getVerbForm(verb, target, politeness);
-  const pool = allForms(verb).filter((f, i, all) => f !== correct && all.indexOf(f) === i);
+  // ある/いる have no natural ている form, so it can't appear as a distractor either.
+  const progressive = verb.tags.includes("existence") ? [verb.forms.progressive.formal, verb.forms.progressive.informal] : [];
+  const pool = allForms(verb).filter((f, i, all) => f !== correct && all.indexOf(f) === i && !progressive.includes(f));
   const distractors = shuffle(pool, rng).slice(0, 3);
   const choices = shuffle(
     [
