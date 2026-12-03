@@ -1,22 +1,63 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f6f2ea;
-  --foreground: #1c1a17;
+  --sky-top: #a9d6f5;
+  --sky-mid: #cfe7f7;
+  --sky-bottom: #f3f8fb;
+  --background: var(--sky-bottom);
+  --foreground: #2f4f6e;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-jp: var(--font-noto-jp);
+  --font-sans: var(--font-rounded);
+  --font-jp: var(--font-rounded);
+}
+
+@theme {
+  --color-sky: #a9d6f5;
+  --color-sky-mid: #cfe7f7;
+  --color-sky-soft: #f3f8fb;
+  --color-ink: #2f4f6e;
+  --color-ink-soft: #4f7fa8;
+  --color-accent: #5b9bd5;
+  --color-accent-soft: #9ccbee;
+  --color-outline: #8db8dc;
+  --color-shadow: #a9c9e6;
+  --color-cream: #fffdf8;
+  --color-pink: #fbe3ea;
+  --color-pink-ink: #b26580;
+  --color-mint: #d4ece3;
+  --color-chip: #e6f1fa;
+}
+
+@utility puffy {
+  border: 5px solid #fff;
+  box-shadow:
+    0 0 0 2px var(--color-outline),
+    3px 5px 0 2px var(--color-shadow),
+    0 14px 30px rgba(60, 110, 160, 0.18);
+}
+
+/* Smaller puffy for buttons, matches mockup .btns */
+@utility puffy-sm {
+  border: 4px solid #fff;
+  box-shadow:
+    0 0 0 2px var(--color-outline),
+    2px 4px 0 2px var(--color-shadow),
+    0 8px 18px rgba(60, 110, 160, 0.15);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-rounded), "Hiragino Maru Gothic ProN", "Noto Sans JP", system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[data-ja] {
+  white-space: nowrap;
 }
 
 button {
