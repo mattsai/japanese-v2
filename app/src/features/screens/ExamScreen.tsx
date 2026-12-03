@@ -6,6 +6,7 @@ import type { RoundResult } from "@/features/study-core/exam";
 import type { ExamQuestion } from "@/features/study-core/types";
 import { ChoiceGrid } from "@/features/ui/ChoiceGrid";
 import { FitText } from "@/features/ui/FitText";
+import { JaNoWrap } from "@/features/ui/JaNoWrap";
 import { ProgressBar } from "@/features/ui/ProgressBar";
 import { PuffyButton } from "@/features/ui/PuffyButton";
 import { PuffyCard } from "@/features/ui/PuffyCard";
@@ -38,6 +39,9 @@ export function ExamScreen({
   const q = state.round[state.index];
   if (!q) return null;
 
+  // Retries don't grow the total: progress counts first attempts over the original round.
+  const total = round.length;
+  const done = Object.keys(state.firstAttempt).length;
   const answered = state.picked !== null;
   const wrong = answered && state.picked !== q.correctChoiceId;
   const showReading = q.direction === "conjugate" || hintShown || answered;
@@ -61,10 +65,10 @@ export function ExamScreen({
     <div className="flex flex-col gap-4 pb-56">
       <div className="flex items-center gap-3">
         <span className="text-sm font-extrabold whitespace-nowrap text-ink-soft">
-          {state.index + 1} / {state.round.length}
+          {Math.min(answered || q.isRetry ? done : done + 1, total)} / {total}
         </span>
         <div className="flex-1">
-          <ProgressBar value={state.index} max={state.round.length} />
+          <ProgressBar value={done} max={total} />
         </div>
         <button
           type="button"
@@ -115,7 +119,7 @@ export function ExamScreen({
                     {q.promptRomaji && <span className="whitespace-nowrap">{q.promptRomaji}</span>}
                   </p>
                 )}
-                {hintShown && !answered && <p className="text-sm text-ink-soft">💡 {q.hint}</p>}
+                {hintShown && !answered && <p className="text-sm text-ink-soft">💡 <JaNoWrap text={q.hint} /></p>}
               </div>
             </PuffyCard>
           </motion.div>
@@ -136,14 +140,16 @@ export function ExamScreen({
             key={`sheet-${q.key}`}
             initial={{ y: "110%" }}
             animate={{ y: 0 }}
-            exit={{ y: "110%" }}
-            transition={{ type: "spring", stiffness: 320, damping: 30 }}
+            exit={{ y: "110%", transition: { duration: 0.18, ease: "easeIn" } }}
+            // restDelta: with % units the default (0.5) would stop the sheet ~1% (2px) short of the edge.
+            transition={{ type: "spring", stiffness: 320, damping: 30, restDelta: 0.01 }}
+            data-testid="feedback-sheet"
             className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md p-3"
           >
             <PuffyCard tone={wrong ? "pink" : "mint"} className="flex flex-col gap-3 p-5">
               <p className="text-lg font-extrabold">{wrong ? (q.isRetry ? "Casi… ¡sigue practicando!" : "Casi… ¡la verás otra vez!") : "¡Correcto! ✨"}</p>
-              <p className="text-sm leading-relaxed">{q.explanation}</p>
-              <PuffyButton variant="primary" testId="btn-next" className="w-full" onClick={next}>
+              <p className="text-sm leading-relaxed"><JaNoWrap text={q.explanation} /></p>
+              <PuffyButton variant="primary" testId="btn-next" className="w-full" onClick={next} autoFocus>
                 Siguiente →
               </PuffyButton>
             </PuffyCard>

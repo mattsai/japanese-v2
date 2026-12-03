@@ -35,6 +35,15 @@ describe("examReducer", () => {
     expect(s.round).toHaveLength(6);
   });
 
+  it("ignores next before the question is answered (double tap on Siguiente)", () => {
+    let s = initExamState(round);
+    s = examReducer(s, { type: "pick", choiceId: "ok", rng });
+    s = examReducer(s, { type: "next" });
+    const again = examReducer(s, { type: "next" });
+    expect(again).toBe(s);
+    expect(s.index).toBe(1);
+  });
+
   it("requeues a wrong pick 3-5 later and resets the streak", () => {
     let s = initExamState(round);
     s = examReducer(s, { type: "pick", choiceId: "ok", rng });

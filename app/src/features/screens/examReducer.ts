@@ -19,7 +19,8 @@ export function initExamState(round: ExamQuestion[]): ExamState {
 }
 
 export function examReducer(state: ExamState, action: ExamAction): ExamState {
-  if (action.type === "next") return { ...state, index: state.index + 1, picked: null };
+  // A second "next" (double tap on the sliding-out sheet) must not skip an unanswered question.
+  if (action.type === "next") return state.picked === null ? state : { ...state, index: state.index + 1, picked: null };
 
   const q = state.round[state.index];
   if (!q || state.picked !== null) return state;

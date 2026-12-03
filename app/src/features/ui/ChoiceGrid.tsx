@@ -4,6 +4,8 @@ import { motion } from "motion/react";
 import type { ExamChoice } from "@/features/study-core/types";
 import { FitText } from "./FitText";
 
+const LONG_JA = 6;
+
 export function ChoiceGrid({
   choices,
   correctId,
@@ -16,8 +18,10 @@ export function ChoiceGrid({
   onPick(id: string): void;
 }) {
   const answered = picked !== null;
+  // Long conjugations (勉強してはいけません) can't fit half a 360px screen even at the minimum size.
+  const oneColumn = choices.some((c) => c.lang === "ja" && c.label.length > LONG_JA);
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className={`grid ${oneColumn ? "grid-cols-1 gap-2.5" : "grid-cols-2 gap-3"}`}>
       {choices.map((c) => {
         const isCorrect = answered && c.id === correctId;
         const isWrongPick = answered && c.id === picked && c.id !== correctId;
@@ -32,7 +36,7 @@ export function ChoiceGrid({
             whileTap={answered ? undefined : { scale: 0.95 }}
             animate={isCorrect && c.id === picked ? { scale: [1, 1.08, 1] } : { scale: 1 }}
             transition={{ duration: 0.35 }}
-            className={`puffy-sm flex min-h-20 min-w-0 flex-col items-center justify-center gap-0.5 rounded-3xl px-2 py-3 font-extrabold transition-colors ${tone} ${answered && !isCorrect && !isWrongPick ? "opacity-60" : ""}`}
+            className={`puffy-sm flex ${oneColumn ? "min-h-14 py-2" : "min-h-20 py-3"} min-w-0 flex-col items-center justify-center gap-0.5 rounded-3xl px-2 font-extrabold transition-colors ${tone} ${answered && !isCorrect && !isWrongPick ? "opacity-60" : ""}`}
           >
             {c.lang === "ja" ? (
               <FitText text={c.label} max={28} min={16} />

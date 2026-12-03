@@ -56,7 +56,7 @@ export function ResultScreen({
             {failed.map((label, i) => (
               <li
                 key={`${label}-${i}`}
-                className="rounded-full bg-pink px-3 py-1 text-sm font-bold whitespace-nowrap text-pink-ink"
+                className="max-w-full truncate rounded-full bg-pink px-3 py-1 text-sm font-bold whitespace-nowrap text-pink-ink"
               >
                 {label}
               </li>
