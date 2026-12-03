@@ -1,0 +1,35 @@
+export type SectionId = "verbs" | "adjectives" | "kanji";
+export type Knowledge = "known" | "unknown";
+export type ItemProgress = { state?: Knowledge; streak: number; seen: number; wrong: number };
+export type SectionProgress = Record<string, ItemProgress>;
+export type ProgressState = { version: 2; sections: Record<SectionId, SectionProgress> };
+export type StudyItem = {
+  id: string;
+  section: SectionId;
+  japanese: string;
+  reading: string;
+  romaji?: string;
+  meaningEs: string;
+  tag?: string;
+};
+export type ExamChoice = { id: string; label: string; sublabel?: string; lang: "ja" | "es" };
+export type ExamDirection = "ja-es" | "es-ja" | "conjugate";
+export type ExamQuestion = {
+  key: string;
+  itemId: string;
+  section: SectionId;
+  direction: ExamDirection;
+  prompt: string;
+  promptReading?: string;
+  promptRomaji?: string;
+  promptLang: "ja" | "es";
+  badges: { label: string; value: string }[];
+  choices: ExamChoice[];
+  correctChoiceId: string;
+  hint: string;
+  explanation: string;
+  isRetry?: boolean;
+};
+export type ExamFilter = "all" | "known" | "unknown";
+export type RoundSize = 10 | 20 | "all";
+export type Rng = () => number;
