@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { sectionOrder, sections } from "./index";
 
+/** Independent of vocab.ts: "Interesante; divertido" -> {"interesante", "divertido"} (accents folded). */
+const glosses = (meaning: string) =>
+  meaning
+    .split(/[;,/]/)
+    .map((m) => m.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase())
+    .filter(Boolean);
+const overlap = (a: string, b: string) => glosses(a).some((g) => glosses(b).includes(g));
+
 describe.each(sectionOrder)("section %s", (id) => {
   const section = sections[id];
   const items = section.items();
@@ -33,11 +41,14 @@ describe.each(sectionOrder)("section %s", (id) => {
         expect(q.explanation).toBeTruthy();
         if (id !== "verbs") {
           const answer = byId.get(q.itemId)!;
-          const others = q.choices.filter((c) => c.id !== q.correctChoiceId);
-          for (const c of others) {
-            const o = byId.get(c.id)!;
-            expect(o.meaningEs).not.toBe(answer.meaningEs);
-            expect(o.japanese).not.toBe(answer.japanese);
+          const others = q.choices.filter((c) => c.id !== q.correctChoiceId).map((c) => byId.get(c.id)!);
+          // No second valid answer: no choice may share any gloss item (e.g. "divertido") with another.
+          const all = [answer, ...others];
+          for (const [i, a] of all.entries()) {
+            for (const b of all.slice(i + 1)) {
+              expect(overlap(a.meaningEs, b.meaningEs), `${a.meaningEs} vs ${b.meaningEs}`).toBe(false);
+              expect(a.japanese).not.toBe(b.japanese);
+            }
           }
         }
       }
@@ -47,6 +58,23 @@ describe.each(sectionOrder)("section %s", (id) => {
   it("only asks for requested items", () => {
     const first = items[0].id;
     expect(new Set(section.questions([first]).map((q) => q.itemId))).toEqual(new Set([first]));
+  });
+});
+
+describe("vocab distractors", () => {
+  it("never pair known overlapping glosses with their answer", () => {
+    const pairs = [["面白い", "楽しい"], ["暇", "自由"], ["好き", "大好き"]];
+    const items = [...sections.adjectives.items(), ...sections.kanji.items()];
+    for (const [answer, clash] of pairs) {
+      const item = items.find((i) => i.japanese === answer);
+      const other = items.find((i) => i.japanese === clash);
+      expect(item && other, `${answer} / ${clash} in catalog`).toBeTruthy();
+      const section = sections[item!.section];
+      for (let n = 0; n < 200; n++) {
+        const q = section.questions([item!.id])[0];
+        expect(q.choices.map((c) => c.id)).not.toContain(other!.id);
+      }
+    }
   });
 });
 

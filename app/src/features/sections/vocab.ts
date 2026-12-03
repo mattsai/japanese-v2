@@ -1,6 +1,14 @@
 import { shuffle } from "../study-core/shuffle";
 import type { ExamChoice, ExamQuestion, Rng, StudyItem } from "../study-core/types";
 
+/** "Interesante; divertido" -> ["interesante", "divertido"]: split on ; , / then trim, lowercase, fold accents. */
+export function glosses(meaningEs: string): string[] {
+  return meaningEs
+    .split(/[;,/]/)
+    .map((m) => m.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase())
+    .filter(Boolean);
+}
+
 /** Shared builder for one-item-per-question sections (adjectives, kanji). */
 export function vocabQuestion(
   item: StudyItem,
@@ -9,11 +17,17 @@ export function vocabQuestion(
   rng: Rng,
 ): ExamQuestion {
   const jaEs = rng() < 0.5;
-  const eligible = pool.filter((o) => o.meaningEs !== item.meaningEs && o.japanese !== item.japanese);
-  const seen = new Set<string>();
-  const distractors = shuffle(eligible, rng)
-    .filter((o) => !seen.has(o.meaningEs) && !seen.has(o.japanese) && !!seen.add(o.meaningEs) && !!seen.add(o.japanese))
-    .slice(0, 3);
+  // A distractor sharing any gloss with the answer or another distractor (e.g. "divertido") would be
+  // a second correct choice, so every chosen item claims all its glosses and its Japanese.
+  const taken = new Set([item.japanese, ...glosses(item.meaningEs)]);
+  const distractors: StudyItem[] = [];
+  for (const o of shuffle(pool, rng)) {
+    if (distractors.length === 3) break;
+    const own = [o.japanese, ...glosses(o.meaningEs)];
+    if (own.some((g) => taken.has(g))) continue;
+    own.forEach((g) => taken.add(g));
+    distractors.push(o);
+  }
   const toChoice = (o: StudyItem): ExamChoice =>
     jaEs
       ? { id: o.id, label: o.meaningEs, lang: "es" }
