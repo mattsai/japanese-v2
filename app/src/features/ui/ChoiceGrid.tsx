@@ -3,8 +3,7 @@
 import { motion } from "motion/react";
 import type { ExamChoice } from "@/features/study-core/types";
 import { FitText } from "./FitText";
-
-const LONG_JA = 6;
+import { MAX_JA_TWO_COLUMN } from "./fitLimits";
 
 export function ChoiceGrid({
   choices,
@@ -19,7 +18,7 @@ export function ChoiceGrid({
 }) {
   const answered = picked !== null;
   // Long conjugations (勉強してはいけません) can't fit half a 360px screen even at the minimum size.
-  const oneColumn = choices.some((c) => c.lang === "ja" && c.label.length > LONG_JA);
+  const oneColumn = choices.some((c) => c.lang === "ja" && c.label.length > MAX_JA_TWO_COLUMN);
   return (
     <div className={`grid ${oneColumn ? "grid-cols-1 gap-2.5" : "grid-cols-2 gap-3"}`}>
       {choices.map((c) => {
@@ -41,7 +40,8 @@ export function ChoiceGrid({
             {c.lang === "ja" ? (
               <FitText text={c.label} max={28} min={16} />
             ) : (
-              <span className="text-sm leading-tight">{c.label}</span>
+              // "interesante/divertido" has no break point: allow one after "/", and inside words as a last resort.
+              <span className="max-w-full text-sm leading-tight wrap-break-word">{c.label.replaceAll("/", "/\u200b")}</span>
             )}
             {answered && c.sublabel && (
               <span className="max-w-full truncate text-xs font-bold opacity-75">{c.sublabel}</span>
