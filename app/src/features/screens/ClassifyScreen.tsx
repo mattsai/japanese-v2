@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { buildClassifyDeck } from "@/features/study-core/deck";
 import type { Knowledge, SectionId, SectionProgress, StudyItem } from "@/features/study-core/types";
 import { ProgressBar } from "@/features/ui/ProgressBar";
@@ -13,12 +13,18 @@ import { celebrate, haptic } from "@/features/ui/feedback";
 const FRONT = { rotate: 0, scale: 1, y: 0, opacity: 1 };
 const BACK = { rotate: -4, scale: 0.94, y: 14, opacity: 1 };
 
-/** One card position in the stack; an exiting (flying) card stays on top of the promoted one. */
+/**
+ * One card position in the stack. An exiting front card (swipe) stays on top of the promoted one;
+ * an exiting back card (only on undo) stays underneath and just fades (SwipeCard exit with dir 0).
+ */
 function StackSlot({ front, children }: { front: boolean; children: React.ReactNode }) {
   const isPresent = useIsPresent();
+  const z = !front ? "pointer-events-none z-0" : isPresent ? "z-10" : "pointer-events-none z-20";
+  const testId = !isPresent ? "swipe-card-exiting" : front ? "swipe-card" : "swipe-card-back";
   return (
     <motion.div
-      className={`absolute inset-0 ${!isPresent ? "z-20" : front ? "z-10" : "pointer-events-none z-0"}`}
+      data-testid={testId}
+      className={`absolute inset-0 ${z}`}
       aria-hidden={!front || !isPresent}
       initial={{ ...BACK, opacity: 0 }}
       animate={front ? FRONT : BACK}
@@ -30,7 +36,8 @@ function StackSlot({ front, children }: { front: boolean; children: React.ReactN
 }
 
 /**
- * Tinder-style classify deck. The deck is built once per mount (and on "Barajar otra vez"), never on
+ * Tinder-style classify deck. Render only once progress is ready (useProgress().ready): the deck is
+ * built from progress at mount. The deck is built once per mount (and on "Barajar otra vez"), never on
  * progress changes, so the order doesn't jump. Parent should key this by `section` to rebuild on tab change.
  */
 export function ClassifyScreen({
@@ -68,20 +75,33 @@ export function ClassifyScreen({
   );
 
   // ponytail: undo only re-shows the card; re-deciding overwrites the mark.
-  const undo = () => setIndex((i) => Math.max(0, i - 1));
+  // dir 0 = the card pushed out of the 2-card window fades instead of flying off.
+  const undo = () => {
+    setDir(0);
+    setIndex((i) => Math.max(0, i - 1));
+  };
 
   const reshuffle = () => {
     setDeck(buildClassifyDeck(items, progress));
     setIndex(0);
   };
 
+  // Once per completion (guards StrictMode double effects and re-renders while done).
+  const celebrated = useRef(false);
   useEffect(() => {
-    if (done && deck.length > 0) celebrate();
+    if (!done) celebrated.current = false;
+    else if (deck.length > 0 && !celebrated.current) {
+      celebrated.current = true;
+      celebrate();
+    }
   }, [done, deck.length]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat) return;
+      if (e.repeat || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest("input,textarea,select,[contenteditable],[role=dialog]")) return;
+      if (document.querySelector("[role=dialog]")) return;
       if (e.key === "ArrowRight") decide(index, "known");
       else if (e.key === "ArrowLeft") decide(index, "unknown");
     };
@@ -140,16 +160,16 @@ export function ClassifyScreen({
       <div className="mt-6 grid grid-cols-2 gap-3">
         {!done && (
           <>
-            <PuffyButton variant="pink" onClick={() => decide(index, "unknown")}>
-              <span data-testid="btn-unknown">✗ No me lo sé</span>
+            <PuffyButton variant="pink" testId="btn-unknown" onClick={() => decide(index, "unknown")}>
+              ✗ No me lo sé
             </PuffyButton>
-            <PuffyButton variant="primary" onClick={() => decide(index, "known")}>
-              <span data-testid="btn-known">✓ Me lo sé</span>
+            <PuffyButton variant="primary" testId="btn-known" onClick={() => decide(index, "known")}>
+              ✓ Me lo sé
             </PuffyButton>
           </>
         )}
-        <PuffyButton variant="plain" onClick={undo} disabled={index === 0} className="col-span-2">
-          <span data-testid="btn-undo">↶ Deshacer</span>
+        <PuffyButton variant="plain" testId="btn-undo" onClick={undo} disabled={index === 0} className="col-span-2">
+          ↶ Deshacer
         </PuffyButton>
       </div>
     </section>

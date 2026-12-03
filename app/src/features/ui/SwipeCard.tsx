@@ -8,9 +8,12 @@ const DISTANCE = 110;
 const VELOCITY = 500;
 const FLY = 520;
 
-/** Exit pose; `custom` from the parent AnimatePresence is the direction (1 right, -1 left). */
+/** Exit pose; `custom` from the parent AnimatePresence is the direction (1 right, -1 left, 0 = fade only, e.g. undo). */
 const variants = {
-  exit: (dir: number) => ({ x: dir * FLY, opacity: 0, transition: { duration: 0.32, ease: "easeIn" as const } }),
+  exit: (dir: number) =>
+    dir === 0
+      ? { opacity: 0, transition: { duration: 0.18 } }
+      : { x: dir * FLY, opacity: 0, transition: { duration: 0.32, ease: "easeIn" as const } },
 };
 
 export function SwipeCard({
@@ -39,7 +42,6 @@ export function SwipeCard({
 
   return (
     <motion.div
-      data-testid="swipe-card"
       drag={isPresent ? "x" : false}
       dragMomentum={false}
       onDragEnd={onDragEnd}

@@ -13,7 +13,10 @@ function storage(): Storage | null {
   }
 }
 
-/** Progress state backed by localStorage. Loads after mount (no hydration mismatch), saves on change once loaded. */
+/**
+ * Progress state backed by localStorage. Loads after mount (no hydration mismatch), saves on change once loaded.
+ * Call it once at the app root and pass `progress` down; several instances would overwrite each other's saves.
+ */
 export function useProgress(): {
   progress: ProgressState;
   ready: boolean;
@@ -25,9 +28,11 @@ export function useProgress(): {
 
   useEffect(() => {
     const store = storage();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage may only be read after mount
+    // localStorage may only be read after mount (no hydration mismatch), so both setStates must live here.
+    /* eslint-disable react-hooks/set-state-in-effect */
     if (store) setProgress(loadProgress(store));
     setReady(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
   useEffect(() => {
