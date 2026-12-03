@@ -87,15 +87,35 @@ type Screen =
   | { name: "classify" }
   | { name: "exam-setup" }
   | { name: "exam"; round: ExamQuestion[] }
-  | { name: "result"; result: RoundResult; round: ExamQuestion[] }
+  | { name: "result"; result: RoundResult }
   | { name: "marks" };
 
 const DEPTH: Record<Screen["name"], number> = { home: 0, classify: 1, "exam-setup": 1, marks: 1, exam: 2, result: 2 };
+type HistoryState = { depth?: unknown; redes?: unknown } | null;
 const historyDepth = (): number => {
-  const d = (window.history.state as { depth?: unknown } | null)?.depth;
+  const d = (window.history.state as HistoryState)?.depth;
   return typeof d === "number" ? d : 0;
 };
+const redesOnTop = (): boolean => (window.history.state as HistoryState)?.redes === true;
 let staleHistoryDropped = false;
+// history.go(n) is async: until its popstate lands, historyDepth() is stale and the late pop must not
+// be read as a user "back". Depth changes requested meanwhile are queued and applied when it lands.
+let traversing = false;
+let queuedDepth: number | null = null;
+
+function syncHistory(to: number): void {
+  if (traversing) {
+    queuedDepth = to;
+    return;
+  }
+  const from = historyDepth();
+  if (to > from) for (let d = from + 1; d <= to; d++) window.history.pushState({ depth: d }, "");
+  else if (to === from) window.history.replaceState({ ...window.history.state, depth: to, redes: false }, "");
+  else {
+    traversing = true;
+    window.history.go(to - from);
+  }
+}
 
 export function AppShell() {
   // Single hook instance: a second one would overwrite this one's saves.
@@ -115,20 +135,54 @@ export function AppShell() {
     return { all: items.length, known, unknown };
   }, [items, sectionProgress]);
 
+  // Questions per item (a verb has one per form); question keys are deterministic, so once per section.
+  const questionsPerItem = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const q of def.questions(items.map((i) => i.id))) m.set(q.itemId, (m.get(q.itemId) ?? 0) + 1);
+    return m;
+  }, [def, items]);
+  const questionCounts = useMemo(() => {
+    const sum = (state?: Knowledge) =>
+      items
+        .filter((i) => !state || sectionProgress[i.id]?.state === state)
+        .reduce((n, i) => n + (questionsPerItem.get(i.id) ?? 0), 0);
+    return { all: sum(), known: sum("known"), unknown: sum("unknown") };
+  }, [items, sectionProgress, questionsPerItem]);
+
   // History mirrors screen depth (home 0, menus 1, exam/result 2) so the browser / Android back
-  // button walks up instead of leaving the app. Capacitor's WebView goes back in history when it can.
+  // button walks up instead of leaving the app. MainActivity's WebView goes back in history when it can.
+  // The Redes dialog adds one entry at the same depth, so back closes it instead of leaving the screen.
   const go = useCallback((next: Screen) => {
-    const from = historyDepth();
-    const to = DEPTH[next.name];
-    if (to > from) for (let d = from + 1; d <= to; d++) window.history.pushState({ depth: d }, "");
-    else if (to === from) window.history.replaceState({ ...window.history.state, depth: to }, "");
-    else window.history.go(to - from);
+    syncHistory(DEPTH[next.name]);
     setScreen(next);
     window.scrollTo({ top: 0 });
   }, []);
 
+  const openRedes = () => {
+    if (traversing) return;
+    window.history.pushState({ depth: historyDepth(), redes: true }, "");
+    setShowRedes(true);
+  };
+  // Closing pops the dialog entry; onPop hides the dialog. `traversing` makes a double close a no-op
+  // instead of a second back() that would pop the screen underneath.
+  const closeRedes = useCallback(() => {
+    if (traversing) return;
+    if (redesOnTop()) {
+      traversing = true;
+      window.history.back();
+    } else setShowRedes(false);
+  }, []);
+
   useEffect(() => {
     const onPop = () => {
+      setShowRedes(false);
+      if (traversing) {
+        traversing = false;
+        const to = queuedDepth;
+        queuedDepth = null;
+        if (to !== null) syncHistory(to);
+        return;
+      }
       const d = historyDepth();
       // Keep the screen if it's already at/above this depth (in-app jump up); else step to the parent.
       setScreen((s) => (DEPTH[s.name] <= d ? s : d === 0 ? { name: "home" } : { name: "exam-setup" }));
@@ -137,7 +191,11 @@ export function AppShell() {
     window.addEventListener("popstate", onPop);
     // A reload on a deep screen starts at home: drop the stale entries so depth matches again.
     // (module flag: StrictMode runs effects twice and go() is async, so it would rewind twice).
-    if (!staleHistoryDropped && historyDepth() > 0) window.history.go(-historyDepth());
+    const stale = historyDepth() + (redesOnTop() ? 1 : 0);
+    if (!staleHistoryDropped && stale > 0) {
+      traversing = true;
+      window.history.go(-stale);
+    }
     staleHistoryDropped = true;
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -190,14 +248,14 @@ export function AppShell() {
           />
         );
       case "exam-setup":
-        return <ExamSetup section={section} counts={counts} onStart={onStart} onClassify={() => go({ name: "classify" })} />;
+        return <ExamSetup section={section} counts={counts} questionCounts={questionCounts} onStart={onStart} onClassify={() => go({ name: "classify" })} />;
       case "exam":
         return (
           <ExamScreen
             key={roundId}
             round={screen.round}
             onAnswer={onAnswer}
-            onFinish={(result) => go({ name: "result", result, round: screen.round })}
+            onFinish={(result) => go({ name: "result", result })}
             onExit={home}
           />
         );
@@ -207,7 +265,11 @@ export function AppShell() {
             result={screen.result}
             total={screen.result.correct + screen.result.wrong}
             failedLabels={screen.result.wrongItemIds.map(labelOf)}
-            onRetryWrong={() => startRound(buildRound(def.questions(screen.result.wrongItemIds), "all"))}
+            onRetryWrong={() => {
+              // Only the failed forms: a verb item expands to ~21 questions, the round must not.
+              const { wrongItemIds, wrongKeys } = screen.result;
+              startRound(buildRound(def.questions(wrongItemIds).filter((q) => wrongKeys.includes(q.key)), "all"));
+            }}
             onAgain={() => go({ name: "exam-setup" })}
             onHome={home}
           />
@@ -238,7 +300,7 @@ export function AppShell() {
         </button>
         <button
           type="button"
-          onClick={() => setShowRedes(true)}
+          onClick={openRedes}
           className="rounded-full bg-white/85 px-4 py-2 text-xs font-extrabold text-ink-soft shadow-[0_0_0_2px_var(--color-outline)]"
         >
           Redes
@@ -265,7 +327,7 @@ export function AppShell() {
         )}
       </main>
 
-      {showRedes && <RedesDialog onClose={() => setShowRedes(false)} />}
+      {showRedes && <RedesDialog onClose={closeRedes} />}
     </div>
   );
 }

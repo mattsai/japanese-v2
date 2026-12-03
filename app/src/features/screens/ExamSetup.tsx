@@ -48,11 +48,14 @@ function Chip({
 export function ExamSetup({
   section,
   counts,
+  questionCounts,
   onStart,
   onClassify,
 }: {
   section: SectionId;
   counts: { all: number; known: number; unknown: number };
+  /** Total questions per filter (verbs ask several forms per item), shown on "Todas". */
+  questionCounts: { all: number; known: number; unknown: number };
   onStart(filter: ExamFilter, size: RoundSize): void;
   onClassify(): void;
 }) {
@@ -104,7 +107,7 @@ export function ExamSetup({
         <div className="flex gap-2">
           {SIZES.map((s) => (
             <Chip key={s.id} testId={`size-${s.id}`} selected={size === s.id} onClick={() => setSize(s.id)}>
-              {s.label}
+              {s.id === "all" ? `${s.label} (${questionCounts[activeFilter]})` : s.label}
             </Chip>
           ))}
         </div>
