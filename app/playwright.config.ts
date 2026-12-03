@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
-// Run `npm run build` first: the web server serves the static export in `out/`.
+// The web server builds the e2e variant (NEXT_PUBLIC_E2E=1: adds the test-only /e2e-harness route)
+// into out-e2e/ and serves it; the shipped out/ is left untouched.
 // Browsers live on E: — set PLAYWRIGHT_BROWSERS_PATH=E:/playwright-browsers.
 export default defineConfig({
   testDir: "e2e",
@@ -8,7 +9,7 @@ export default defineConfig({
   fullyParallel: true,
   reporter: [["list"]],
   use: {
-    baseURL: "http://localhost:4321",
+    baseURL: "http://localhost:4322",
     browserName: "chromium",
     hasTouch: true,
     isMobile: true,
@@ -20,9 +21,10 @@ export default defineConfig({
     { name: "phone-412", use: { viewport: { width: 412, height: 915 } } },
   ],
   webServer: {
-    command: "npx -y serve out -l 4321",
-    url: "http://localhost:4321",
-    reuseExistingServer: true,
-    timeout: 60_000,
+    command: "npx next build && npx -y serve out-e2e -l 4322",
+    env: { NEXT_PUBLIC_E2E: "1" },
+    url: "http://localhost:4322",
+    reuseExistingServer: false,
+    timeout: 300_000,
   },
 });

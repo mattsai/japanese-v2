@@ -19,6 +19,7 @@ export async function openSection(page: Page, tab: string) {
 /** Drags the front card past the decision threshold; returns after the card has flown. */
 export async function dragCard(page: Page, dx: number, midShot?: () => Promise<void>) {
   const card = page.getByTestId("swipe-card");
+  const before = await card.textContent();
   const box = (await card.boundingBox())!;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
@@ -28,8 +29,10 @@ export async function dragCard(page: Page, dx: number, midShot?: () => Promise<v
   if (midShot) await midShot();
   await page.mouse.move(x + dx, y, { steps: 8 });
   await page.mouse.up();
-  // A new drag in the very same frame would grab the departing card; no finger is that fast.
-  await page.waitForTimeout(150);
+  // Settle before the next drag, or it would grab the departing card: a new front card is up and
+  // the old one has finished flying out.
+  await expect(card).not.toHaveText(before ?? "");
+  await expect(page.getByTestId("swipe-card-exiting")).toHaveCount(0);
 }
 
 /** The live (not exiting) choice buttons of the current question. */
