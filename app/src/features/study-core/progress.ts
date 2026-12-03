@@ -31,10 +31,23 @@ export function recordAnswer(p: ProgressState, section: SectionId, itemId: strin
   return withItem(p, section, itemId, { ...prev, state, streak, seen: prev.seen + 1 });
 }
 
-function isValid(v: unknown): v is ProgressState {
-  if (!v || typeof v !== "object") return false;
-  const o = v as { version?: unknown; sections?: Record<string, unknown> };
-  return o.version === 2 && !!o.sections && SECTIONS.every((s) => !!o.sections![s] && typeof o.sections![s] === "object");
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
+
+/** Returns a normalized state, or null when the shape is wrong. */
+function normalize(v: unknown): ProgressState | null {
+  if (!isObj(v) || v.version !== 2 || !isObj(v.sections)) return null;
+  const out = emptyProgress();
+  for (const s of SECTIONS) {
+    const sec = v.sections[s];
+    if (!isObj(sec)) return null;
+    for (const [id, raw] of Object.entries(sec)) {
+      if (!isObj(raw)) continue;
+      const state = raw.state === "known" || raw.state === "unknown" ? raw.state : undefined;
+      out.sections[s][id] = { state, streak: num(raw.streak), seen: num(raw.seen), wrong: num(raw.wrong) };
+    }
+  }
+  return out;
 }
 
 function migrateLegacy(raw: string): ProgressState {
@@ -51,25 +64,35 @@ function migrateLegacy(raw: string): ProgressState {
 }
 
 export function loadProgress(store: KeyValueStore): ProgressState {
-  const raw = store.getItem(PROGRESS_KEY);
-  if (raw !== null) {
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (isValid(parsed)) return parsed;
-    } catch {
-      // fall through to reset
+  try {
+    const raw = store.getItem(PROGRESS_KEY);
+    if (raw !== null) {
+      try {
+        const normalized = normalize(JSON.parse(raw));
+        if (normalized) return normalized;
+      } catch {
+        // fall through to reset
+      }
+      store.removeItem(PROGRESS_KEY);
+      return emptyProgress();
     }
-    store.removeItem(PROGRESS_KEY);
+    const legacy = store.getItem(LEGACY_VERB_KEY);
+    if (legacy === null) return emptyProgress();
+    const migrated = migrateLegacy(legacy);
+    // keep the legacy key if the save failed so the next load can retry
+    if (saveProgress(store, migrated)) store.removeItem(LEGACY_VERB_KEY);
+    return migrated;
+  } catch {
     return emptyProgress();
   }
-  const legacy = store.getItem(LEGACY_VERB_KEY);
-  if (legacy === null) return emptyProgress();
-  const migrated = migrateLegacy(legacy);
-  saveProgress(store, migrated);
-  store.removeItem(LEGACY_VERB_KEY);
-  return migrated;
 }
 
-export function saveProgress(store: KeyValueStore, p: ProgressState): void {
-  store.setItem(PROGRESS_KEY, JSON.stringify(p));
+/** Returns true when saved; never throws (quota / private mode). */
+export function saveProgress(store: KeyValueStore, p: ProgressState): boolean {
+  try {
+    store.setItem(PROGRESS_KEY, JSON.stringify(p));
+    return true;
+  } catch {
+    return false;
+  }
 }

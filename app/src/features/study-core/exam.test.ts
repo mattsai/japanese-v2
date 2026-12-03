@@ -44,6 +44,12 @@ describe("requeueWrong", () => {
     const out = requeueWrong(round.slice(0, 3), 2, () => 0);
     expect(out[3].key).toBe("q2#retry");
   });
+  it("double requeue on same index yields one retry", () => {
+    const once = requeueWrong(round, 2, () => 0);
+    const twice = requeueWrong(once, 2, () => 0);
+    expect(twice).toBe(once);
+    expect(twice.filter((r) => r.key === "q2#retry")).toHaveLength(1);
+  });
   it("retry returns round unchanged", () => {
     const out = requeueWrong(round, 2, () => 0);
     expect(requeueWrong(out, 5, () => 0)).toBe(out);

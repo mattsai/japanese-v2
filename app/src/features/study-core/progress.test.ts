@@ -73,4 +73,28 @@ describe("loadProgress / saveProgress", () => {
     expect(s.map.has(LEGACY_VERB_KEY)).toBe(false);
     expect(JSON.parse(s.map.get(PROGRESS_KEY)!).version).toBe(2);
   });
+
+  it("getItem throwing -> empty", () => {
+    const s = { ...memStore(), getItem: () => { throw new Error("denied"); } };
+    expect(loadProgress(s)).toEqual(emptyProgress());
+  });
+  it("setItem throwing -> saveProgress false, no throw", () => {
+    const s = { ...memStore(), setItem: () => { throw new Error("quota"); } };
+    expect(saveProgress(s, emptyProgress())).toBe(false);
+    expect(saveProgress(memStore(), emptyProgress())).toBe(true);
+  });
+  it("migration with failing setItem returns migrated and keeps legacy key", () => {
+    const base = memStore({ [LEGACY_VERB_KEY]: '{"taberu":"known"}' });
+    const s = { ...base, setItem: () => { throw new Error("quota"); } };
+    expect(loadProgress(s).sections.verbs.taberu.state).toBe("known");
+    expect(base.map.has(LEGACY_VERB_KEY)).toBe(true);
+  });
+  it.each(["null", '{"version":2}', '{"version":2,"sections":{"verbs":{}}}', "[]"])("invalid shape %s -> empty", (raw) => {
+    expect(loadProgress(memStore({ [PROGRESS_KEY]: raw }))).toEqual(emptyProgress());
+  });
+  it("normalizes bad entries", () => {
+    const raw = JSON.stringify({ version: 2, sections: { verbs: { a: { state: "x", streak: "n", seen: null } }, adjectives: {}, kanji: {} } });
+    const a = loadProgress(memStore({ [PROGRESS_KEY]: raw })).sections.verbs.a;
+    expect(a).toEqual({ state: undefined, streak: 0, seen: 0, wrong: 0 });
+  });
 });
