@@ -74,6 +74,12 @@ export function loadProgress(store: KeyValueStore): ProgressState {
       } catch {
         // fall through to reset
       }
+      // Keep the unreadable value for manual recovery; a failed backup (quota) must not block the reset.
+      try {
+        store.setItem(`${PROGRESS_KEY}:corrupt`, raw);
+      } catch {
+        // ponytail: best-effort backup
+      }
       store.removeItem(PROGRESS_KEY);
       return emptyProgress();
     }

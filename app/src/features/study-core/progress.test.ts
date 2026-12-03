@@ -50,10 +50,11 @@ describe("loadProgress / saveProgress", () => {
   it("missing -> empty", () => {
     expect(loadProgress(memStore())).toEqual(emptyProgress());
   });
-  it("corrupt JSON -> empty and key removed", () => {
+  it("corrupt JSON -> empty, key removed, raw value backed up", () => {
     const s = memStore({ [PROGRESS_KEY]: "{bad" });
     expect(loadProgress(s)).toEqual(emptyProgress());
     expect(s.map.has(PROGRESS_KEY)).toBe(false);
+    expect(s.map.get(`${PROGRESS_KEY}:corrupt`)).toBe("{bad");
   });
   it("old shape -> empty", () => {
     const s = memStore({ [PROGRESS_KEY]: '{"version":1}' });
