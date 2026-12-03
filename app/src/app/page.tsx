@@ -1,5 +1,5 @@
-import { DynamicStudySpace } from "@/features/dynamic-study/DynamicStudySpace";
+import { AppShell } from "@/features/screens/AppShell";
 
 export default function Home() {
-  return <DynamicStudySpace />;
+  return <AppShell />;
 }

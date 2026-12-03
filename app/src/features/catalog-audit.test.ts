@@ -113,7 +113,7 @@ function expectedForms(kanji: string, group: string, id: string) {
   let nai: string; // negative stem, without ない
   let te: string;
   let ta: string;
-  let plain = kanji;
+  const plain = kanji;
   if (kanji.endsWith("する")) {
     const n = kanji.slice(0, -2);
     [masu, nai, te, ta] = [`${n}し`, `${n}し`, `${n}して`, `${n}した`];
