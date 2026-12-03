@@ -13,7 +13,8 @@
     "install:apk": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-apk.ps1",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@capacitor/haptics": "^7.0.5",
