@@ -82,7 +82,7 @@ describe("verb-practice generator", () => {
     expect(question.promptEs).toContain("forma te");
     expect(question.politeness).toBeUndefined();
     expect(question.correctAnswer).toBe("行って");
-    expect(question.hint).toContain("excepcion");
+    expect(question.hint).toContain("excepción");
     expect(question.choices.filter((choice) => choice.isCorrect)).toHaveLength(1);
   });
 

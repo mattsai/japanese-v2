@@ -21,7 +21,7 @@ const targetLabels: Record<VerbFormTarget, string> = {
   "past-negative": "pasado negativo",
   "te-form": "forma te",
   "te-kara": "después de hacer / てから",
-  progressive: "accion en curso / ている",
+  progressive: "acción en curso / ている",
   "te-kudasai": "pide algo / てください",
   "te-mo-ii": "puedes hacerlo / てもいいです",
   "te-wa-ikemasen": "no se puede / てはいけません",
