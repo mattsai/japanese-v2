@@ -16,16 +16,19 @@ export function PuffyButton({
   variant,
   disabled = false,
   className = "",
+  testId,
 }: {
   children: React.ReactNode;
   onClick: () => void;
   variant: Variant;
   disabled?: boolean;
   className?: string;
+  testId?: string;
 }) {
   return (
     <motion.button
       type="button"
+      data-testid={testId}
       onClick={onClick}
       disabled={disabled}
       whileTap={disabled ? undefined : { scale: 0.94 }}
