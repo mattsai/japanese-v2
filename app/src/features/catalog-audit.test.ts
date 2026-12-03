@@ -41,12 +41,10 @@ describe("verb forms audit", () => {
       const stem = verb.kanji.slice(0, -1);
       const [te, ta] =
         verb.kanji.endsWith("行く") ? ["って", "った"] : teEnding[last] ?? ["?", "?"];
-      const expTe = stem + te;
-      const expTa = stem + ta;
       const gotTe = getVerbForm(verb, "te-form");
       const gotTa = getVerbForm(verb, "past", "informal");
-      if (gotTe !== expTe) bad.push(`${verb.id} te: ${gotTe} != ${expTe}`);
-      if (gotTa !== expTa) bad.push(`${verb.id} ta: ${gotTa} != ${expTa}`);
+      if (gotTe !== stem + te) bad.push(`${verb.id} te: ${gotTe} != ${stem + te}`);
+      if (gotTa !== stem + ta) bad.push(`${verb.id} ta: ${gotTa} != ${stem + ta}`);
     }
     expect(bad).toEqual([]);
   });
@@ -69,7 +67,96 @@ describe("verb forms audit", () => {
       expect(getVerbForm(verb, "tai"), kanji).toBe(exp.tai);
     }
   });
+
+  it("every verb x all 16 targets x politeness matches independently derived forms", () => {
+    const bad: string[] = [];
+    for (const verb of verbs) {
+      const e = expectedForms(verb.kanji, verb.group, verb.id);
+      for (const target of targets) {
+        for (const p of politeTargets.has(target) ? politenesses : [undefined]) {
+          const got = getVerbForm(verb, target, p);
+          const want = e(target, p ?? "formal");
+          if (got !== want) bad.push(`${verb.id} ${target} ${p ?? ""}: got ${got}, want ${want}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("verb group matches -iru/-eru rules and known godan exceptions", () => {
+    // ichidan-looking verbs (kana ends in いる/える) that are really godan
+    const godanLooking = new Set(["帰る", "切る", "要る", "入る", "走る", "知る"]);
+    const bad: string[] = [];
+    for (const verb of verbs) {
+      if (verb.group === "irregular") continue;
+      if (!/[いえ]る$/.test(verb.kana)) continue;
+      const want = godanLooking.has(verb.kanji) ? "godan" : "ichidan";
+      if (verb.group !== want) bad.push(`${verb.id} ${verb.kanji}: ${verb.group}, want ${want}`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("no two verbs share the same first Spanish meaning", () => {
+    const firsts = verbs.map((v) => v.meaningEs.split(";")[0].trim().toLowerCase());
+    expect(dupes(firsts).filter((m) => !allowedDuplicateVerbMeanings.includes(m))).toEqual([]);
+  });
 });
+
+const allowedDuplicateVerbMeanings: string[] = [];
+
+const aRow: Record<string, string> = { う: "わ", く: "か", ぐ: "が", す: "さ", つ: "た", ぬ: "な", ぶ: "ば", む: "ま", る: "ら" };
+const iRow: Record<string, string> = { う: "い", く: "き", ぐ: "ぎ", す: "し", つ: "ち", ぬ: "に", ぶ: "び", む: "み", る: "り" };
+
+/** Independent derivation from kanji + group (not from the catalog's code). */
+function expectedForms(kanji: string, group: string, id: string) {
+  let masu: string; // masu stem
+  let nai: string; // negative stem, without ない
+  let te: string;
+  let ta: string;
+  let plain = kanji;
+  if (kanji.endsWith("する")) {
+    const n = kanji.slice(0, -2);
+    [masu, nai, te, ta] = [`${n}し`, `${n}し`, `${n}して`, `${n}した`];
+  } else if (kanji.endsWith("来る")) {
+    const n = kanji.slice(0, -2);
+    [masu, nai, te, ta] = [`${n}来`, `${n}来`, `${n}来て`, `${n}来た`];
+  } else if (group === "ichidan") {
+    const s = kanji.slice(0, -1);
+    [masu, nai, te, ta] = [s, s, `${s}て`, `${s}た`];
+  } else {
+    const s = kanji.slice(0, -1);
+    const end = kanji.slice(-1);
+    const [t, a] = kanji.endsWith("行く") ? ["って", "った"] : teEnding[end];
+    [masu, nai, te, ta] = [s + iRow[end], s + aRow[end], s + t, s + a];
+  }
+  const naiForm = id === "verb-aru" ? "ない" : `${nai}ない`;
+  const naiPast = id === "verb-aru" ? "なかった" : `${nai}なかった`;
+  const naiBase = id === "verb-aru" ? "な" : `${nai}な`;
+  return (target: VerbFormTarget, p: VerbPoliteness): string => {
+    const formal = p === "formal";
+    switch (target) {
+      case "present-future": return formal ? `${masu}ます` : plain;
+      case "past": return formal ? `${masu}ました` : ta;
+      case "negative": return formal ? `${masu}ません` : naiForm;
+      case "past-negative": return formal ? `${masu}ませんでした` : naiPast;
+      case "te-form": return te;
+      case "te-kara": return `${te}から`;
+      case "progressive":
+        // ある has no progressive; catalog keeps its plain forms (excluded from exercises via "existence" tag)
+        if (id === "verb-aru") return formal ? "あります" : "ある";
+        return formal ? `${te}います` : `${te}いる`;
+      case "te-kudasai": return `${te}ください`;
+      case "te-mo-ii": return `${te}もいいです`;
+      case "te-wa-ikemasen": return `${te}はいけません`;
+      case "naide-kudasai": return `${naiBase}いでください`;
+      case "nakute-mo-ii": return `${naiBase}くてもいいです`;
+      case "tai": return `${masu}たいです`;
+      case "mashou": return `${masu}ましょう`;
+      case "masen-ka": return `${masu}ませんか`;
+      case "nagara": return `${masu}ながら`;
+    }
+  };
+}
 
 // Pairs that legitimately share a Spanish gloss; empty unless truly unavoidable.
 const allowedDuplicateMeanings: string[] = [];
