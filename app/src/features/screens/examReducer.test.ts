@@ -66,7 +66,7 @@ describe("examReducer", () => {
     s = examReducer(s, { type: "pick", choiceId: "ok", rng }); // retry right: ignored for result
     s = examReducer(s, { type: "next" });
     expect(isFinished(s)).toBe(true);
-    expect(toResult(s)).toEqual({ correct: 1, wrong: 1, wrongItemIds: ["a"] });
+    expect(toResult(s)).toEqual({ correct: 1, wrong: 1, wrongItemIds: ["a"], wrongKeys: ["q-a"] });
   });
 
   it("does not requeue a retry again", () => {
@@ -75,6 +75,24 @@ describe("examReducer", () => {
     s = examReducer(s, { type: "next" });
     s = examReducer(s, { type: "pick", choiceId: "bad", rng });
     expect(s.round).toHaveLength(2);
-    expect(toResult(s)).toEqual({ correct: 0, wrong: 1, wrongItemIds: ["a"] });
+    expect(toResult(s)).toEqual({ correct: 0, wrong: 1, wrongItemIds: ["a"], wrongKeys: ["q-a"] });
+  });
+
+  it("reports the exact failed question keys so a retry round only repeats those forms", () => {
+    // Two forms of the same verb: only the failed one may come back in "Repasar fallados".
+    const forms = [
+      { ...q("taberu"), key: "taberu:te" },
+      { ...q("taberu"), key: "taberu:past" },
+      q("nomu"),
+    ];
+    let s = initExamState(forms);
+    s = examReducer(s, { type: "pick", choiceId: "bad", rng }); // taberu:te wrong
+    s = examReducer(s, { type: "next" });
+    s = examReducer(s, { type: "pick", choiceId: "ok", rng }); // taberu:past right
+    s = examReducer(s, { type: "next" });
+    s = examReducer(s, { type: "pick", choiceId: "bad", rng }); // nomu wrong
+    const r = toResult(s);
+    expect(r.wrongItemIds).toEqual(["taberu", "nomu"]);
+    expect(r.wrongKeys).toEqual(["taberu:te", "q-nomu"]);
   });
 });

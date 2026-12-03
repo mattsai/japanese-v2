@@ -1,7 +1,13 @@
 import { shuffle } from "./shuffle";
 import type { ExamFilter, ExamQuestion, Rng, RoundSize, SectionProgress, StudyItem } from "./types";
 
-export type RoundResult = { correct: number; wrong: number; wrongItemIds: string[] };
+export type RoundResult = {
+  correct: number;
+  wrong: number;
+  wrongItemIds: string[];
+  /** Base question keys answered wrong on the first attempt (one verb item has many forms). */
+  wrongKeys: string[];
+};
 
 export function filterItems(items: StudyItem[], progress: SectionProgress, filter: ExamFilter): StudyItem[] {
   if (filter === "all") return [...items];

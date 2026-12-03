@@ -43,9 +43,8 @@ export function isFinished(state: ExamState): boolean {
 export function toResult(state: ExamState): RoundResult {
   const itemOf = new Map(state.round.map((q) => [baseKey(q.key), q.itemId]));
   const entries = Object.entries(state.firstAttempt);
-  const wrongItemIds = [
-    ...new Set(entries.filter(([, ok]) => !ok).map(([key]) => itemOf.get(key) ?? key)),
-  ];
+  const wrongKeys = entries.filter(([, ok]) => !ok).map(([key]) => key);
+  const wrongItemIds = [...new Set(wrongKeys.map((key) => itemOf.get(key) ?? key))];
   const correct = entries.filter(([, ok]) => ok).length;
-  return { correct, wrong: entries.length - correct, wrongItemIds };
+  return { correct, wrong: entries.length - correct, wrongItemIds, wrongKeys };
 }
