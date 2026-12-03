@@ -1,8 +1,16 @@
 package com.alvaronarmer.kawaiinihongo;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.Intent;
 import android.content.res.AssetManager;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.webkit.JavascriptInterface;
 import android.webkit.MimeTypeMap;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -25,7 +33,8 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         webView = new WebView(this);
-        webView.setWebViewClient(new LocalAssetClient(getAssets()));
+        webView.setWebViewClient(new LocalAssetClient(this));
+        webView.addJavascriptInterface(new AndroidHaptics(this), "AndroidHaptics");
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -47,11 +56,74 @@ public class MainActivity extends Activity {
         super.onBackPressed();
     }
 
+    /** Exposed to JS as window.AndroidHaptics; patterns mirror src/features/ui/feedback.ts. */
+    private static final class AndroidHaptics {
+        private final Vibrator vibrator;
+
+        AndroidHaptics(Context context) {
+            this.vibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+        }
+
+        @JavascriptInterface
+        public void vibrate(String kind) {
+            if (vibrator == null || !vibrator.hasVibrator()) {
+                return;
+            }
+            long[] pattern;
+            if ("success".equals(kind)) {
+                pattern = new long[] {0, 35, 65, 21};
+            } else if ("error".equals(kind)) {
+                pattern = new long[] {0, 27, 45, 50};
+            } else {
+                pattern = null;
+            }
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vibrator.vibrate(pattern == null
+                            ? VibrationEffect.createOneShot(20, VibrationEffect.DEFAULT_AMPLITUDE)
+                            : VibrationEffect.createWaveform(pattern, -1));
+                } else if (pattern == null) {
+                    vibrator.vibrate(20);
+                } else {
+                    vibrator.vibrate(pattern, -1);
+                }
+            } catch (RuntimeException ignored) {
+                // Haptics are decorative; never crash the JS bridge thread.
+            }
+        }
+    }
+
     private static final class LocalAssetClient extends WebViewClient {
+        private final Activity activity;
         private final AssetManager assets;
 
-        LocalAssetClient(AssetManager assets) {
-            this.assets = assets;
+        LocalAssetClient(Activity activity) {
+            this.activity = activity;
+            this.assets = activity.getAssets();
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            return openExternally(request.getUrl());
+        }
+
+        @SuppressWarnings("deprecation")
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, String url) {
+            return openExternally(Uri.parse(url));
+        }
+
+        /** Links outside the bundled app (Instagram, GitHub, PayPal...) go to the system browser/app. */
+        private boolean openExternally(Uri uri) {
+            if (APP_HOST.equals(uri.getHost())) {
+                return false;
+            }
+            try {
+                activity.startActivity(new Intent(Intent.ACTION_VIEW, uri));
+            } catch (ActivityNotFoundException ignored) {
+                // No app can handle the link; stay in the app rather than navigating away.
+            }
+            return true;
         }
 
         @Override

@@ -21,20 +21,29 @@ export function celebrate(): void {
   });
 }
 
-/** Native haptic tap on Android; silent no-op on web or when the plugin is unavailable. */
-export function haptic(kind: "light" | "success" | "error"): void {
-  void (async () => {
-    try {
-      const { Capacitor } = await import("@capacitor/core");
-      if (!Capacitor.isNativePlatform()) return;
-      const { Haptics, ImpactStyle, NotificationType } = await import("@capacitor/haptics");
-      if (kind === "light") await Haptics.impact({ style: ImpactStyle.Light });
-      else
-        await Haptics.notification({
-          type: kind === "success" ? NotificationType.Success : NotificationType.Error,
-        });
-    } catch {
-      // ponytail: haptics are decorative; failure must never break the UI.
-    }
-  })();
+type HapticKind = "light" | "success" | "error";
+
+/** Same patterns as MainActivity.AndroidHaptics (ms: wait, buzz, wait, buzz). */
+const PATTERNS: Record<HapticKind, number | number[]> = {
+  light: 20,
+  success: [0, 35, 65, 21],
+  error: [0, 27, 45, 50],
+};
+
+declare global {
+  interface Window {
+    /** Injected by the APK's MainActivity via addJavascriptInterface. */
+    AndroidHaptics?: { vibrate(kind: string): void };
+  }
+}
+
+/** Haptic tap: native bridge in the APK, Vibration API on web, silent no-op otherwise. */
+export function haptic(kind: HapticKind): void {
+  try {
+    if (typeof window === "undefined") return;
+    if (window.AndroidHaptics) window.AndroidHaptics.vibrate(kind);
+    else if (typeof navigator.vibrate === "function") navigator.vibrate(PATTERNS[kind]);
+  } catch {
+    // ponytail: haptics are decorative; failure must never break the UI.
+  }
 }
