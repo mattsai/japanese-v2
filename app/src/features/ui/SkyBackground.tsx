@@ -13,7 +13,7 @@ export function SkyBackground() {
     <div
       aria-hidden
       className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
-      style={{ background: "linear-gradient(180deg,#a9d6f5 0%,#cfe7f7 45%,#f3f8fb 100%)" }}
+      style={{ background: "linear-gradient(180deg,var(--sky-top) 0%,var(--sky-mid) 45%,var(--sky-bottom) 100%)" }}
     >
       {CLOUDS.map(({ drift, duration, delay, ...pos }, i) => (
         <motion.div

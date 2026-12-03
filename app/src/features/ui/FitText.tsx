@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef } from "react";
 
-/** Single-line text that shrinks its font size (max -> min px) until it fits its parent's width. */
+/** Single-line text shrunk (max -> min px) to fit its parent. Contract: parent needs a definite width (flex children: min-w-0). */
 export function FitText({
   text,
   max,
@@ -22,7 +22,7 @@ export function FitText({
     if (!el || !parent) return;
 
     const fit = () => {
-      // The span is capped at the parent's content width (max-w-full), so overflow shows as scrollWidth > clientWidth.
+      // The span is a full-width block, so overflow shows as scrollWidth > clientWidth.
       const fits = (size: number) => {
         el.style.fontSize = `${size}px`;
         return el.scrollWidth <= el.clientWidth;
@@ -42,15 +42,29 @@ export function FitText({
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(parent);
-    return () => observer.disconnect();
+
+    // Web fonts change glyph widths after load, so re-fit once they arrive.
+    const fonts = typeof document !== "undefined" && "fonts" in document ? document.fonts : null;
+    let active = true;
+    void fonts?.ready.then(() => {
+      if (active) fit();
+    });
+    fonts?.addEventListener("loadingdone", fit);
+
+    return () => {
+      active = false;
+      observer.disconnect();
+      fonts?.removeEventListener("loadingdone", fit);
+    };
   }, [text, max, min]);
 
   return (
     <span
       ref={ref}
       data-ja
-      className={`inline-block max-w-full whitespace-nowrap ${className}`}
-      style={{ fontSize: max }}
+      // overflow-x clip keeps descenders visible; hidden (+ small padding) is the fallback.
+      className={`block w-full overflow-hidden py-[0.08em] whitespace-nowrap supports-[overflow:clip]:overflow-x-clip supports-[overflow:clip]:overflow-y-visible ${className}`}
+      style={{ fontSize: max, textAlign: "inherit" }}
     >
       {text}
     </span>

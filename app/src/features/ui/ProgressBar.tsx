@@ -13,7 +13,7 @@ export function ProgressBar({ value, max }: { value: number; max: number }) {
       className="h-3 overflow-hidden rounded-[9px] bg-white shadow-[0_0_0_2px_var(--color-outline)]"
     >
       <motion.div
-        className="h-full origin-left rounded-[9px] bg-linear-to-r from-accent-soft to-accent"
+        className="h-full origin-left bg-linear-to-r from-accent-soft to-accent"
         initial={false}
         animate={{ scaleX: ratio }}
         transition={{ type: "spring", stiffness: 120, damping: 20 }}
