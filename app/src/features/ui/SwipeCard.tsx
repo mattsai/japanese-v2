@@ -48,7 +48,7 @@ export function SwipeCard({
       style={{ x, rotate }}
       variants={variants}
       initial={{ x: 0 }}
-      animate={{ x: 0 }}
+      animate={{ x: 0, opacity: 1 }}
       exit="exit"
       whileDrag={{ scale: 1.03 }}
       className="puffy absolute inset-0 flex cursor-grab touch-pan-y flex-col items-center justify-center rounded-[28px] border-[5px] border-white bg-cream text-ink select-none active:cursor-grabbing"

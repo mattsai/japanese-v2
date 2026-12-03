@@ -46,10 +46,13 @@ export function MarksScreen({
   return (
     <PuffyCard className="flex flex-col gap-4 p-5">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xl font-extrabold">
-          <span aria-hidden>{emoji}</span> Mis marcas · {label}
-        </h2>
-        <PuffyButton variant="plain" className="min-h-10 px-4 text-xs" onClick={onBack}>
+        <div className="min-w-0">
+          <h2 className="text-xl font-extrabold">Mis marcas</h2>
+          <p className="text-xs font-bold text-ink-soft">
+            <span aria-hidden>{emoji}</span> {label}
+          </p>
+        </div>
+        <PuffyButton variant="plain" className="min-h-10 shrink-0 px-4 text-xs whitespace-nowrap" onClick={onBack}>
           ← Volver
         </PuffyButton>
       </div>
@@ -58,7 +61,7 @@ export function MarksScreen({
         type="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Buscar (japonés, lectura o español)"
+        placeholder="Buscar en japonés o español"
         aria-label="Buscar palabra"
         className="w-full rounded-full bg-white px-4 py-3 text-sm font-bold text-ink shadow-[0_0_0_2px_var(--color-outline)] outline-none placeholder:text-ink-soft/70 focus:shadow-[0_0_0_3px_var(--color-accent)]"
       />

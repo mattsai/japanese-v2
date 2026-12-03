@@ -64,7 +64,7 @@ export function FitText({
       data-ja
       // overflow-x clip keeps descenders visible; hidden (+ small padding) is the fallback.
       className={`block w-full overflow-hidden py-[0.08em] whitespace-nowrap supports-[overflow:clip]:overflow-x-clip supports-[overflow:clip]:overflow-y-visible ${className}`}
-      style={{ fontSize: max, textAlign: "inherit" }}
+      style={{ fontSize: max }}
     >
       {text}
     </span>

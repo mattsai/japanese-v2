@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { sections } from "@/features/sections";
 import { buildRound, filterItems, type RoundResult } from "@/features/study-core/exam";
 import type { ExamFilter, ExamQuestion, Knowledge, RoundSize, SectionId } from "@/features/study-core/types";
@@ -22,6 +22,14 @@ const REDES_LINKS = [
 ];
 
 function RedesDialog({ onClose }: { onClose(): void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-end bg-ink/30 p-3 sm:place-items-center"
@@ -45,6 +53,7 @@ function RedesDialog({ onClose }: { onClose(): void }) {
           <button
             type="button"
             onClick={onClose}
+            autoFocus
             aria-label="Cerrar redes"
             className="grid size-9 place-items-center rounded-full bg-chip text-sm font-extrabold text-ink-soft"
           >
@@ -81,6 +90,13 @@ type Screen =
   | { name: "result"; result: RoundResult; round: ExamQuestion[] }
   | { name: "marks" };
 
+const DEPTH: Record<Screen["name"], number> = { home: 0, classify: 1, "exam-setup": 1, marks: 1, exam: 2, result: 2 };
+const historyDepth = (): number => {
+  const d = (window.history.state as { depth?: unknown } | null)?.depth;
+  return typeof d === "number" ? d : 0;
+};
+let staleHistoryDropped = false;
+
 export function AppShell() {
   // Single hook instance: a second one would overwrite this one's saves.
   const { progress, ready, mark, answer } = useProgress();
@@ -99,9 +115,31 @@ export function AppShell() {
     return { all: items.length, known, unknown };
   }, [items, sectionProgress]);
 
+  // History mirrors screen depth (home 0, menus 1, exam/result 2) so the browser / Android back
+  // button walks up instead of leaving the app. Capacitor's WebView goes back in history when it can.
   const go = useCallback((next: Screen) => {
+    const from = historyDepth();
+    const to = DEPTH[next.name];
+    if (to > from) for (let d = from + 1; d <= to; d++) window.history.pushState({ depth: d }, "");
+    else if (to === from) window.history.replaceState({ ...window.history.state, depth: to }, "");
+    else window.history.go(to - from);
     setScreen(next);
     window.scrollTo({ top: 0 });
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => {
+      const d = historyDepth();
+      // Keep the screen if it's already at/above this depth (in-app jump up); else step to the parent.
+      setScreen((s) => (DEPTH[s.name] <= d ? s : d === 0 ? { name: "home" } : { name: "exam-setup" }));
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener("popstate", onPop);
+    // A reload on a deep screen starts at home: drop the stale entries so depth matches again.
+    // (module flag: StrictMode runs effects twice and go() is async, so it would rewind twice).
+    if (!staleHistoryDropped && historyDepth() > 0) window.history.go(-historyDepth());
+    staleHistoryDropped = true;
+    return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   const startRound = (round: ExamQuestion[]) => {
@@ -152,7 +190,7 @@ export function AppShell() {
           />
         );
       case "exam-setup":
-        return <ExamSetup section={section} counts={counts} onStart={onStart} />;
+        return <ExamSetup section={section} counts={counts} onStart={onStart} onClassify={() => go({ name: "classify" })} />;
       case "exam":
         return (
           <ExamScreen
@@ -183,7 +221,7 @@ export function AppShell() {
 
   return (
     <div
-      className="mx-auto flex w-full max-w-[520px] flex-1 flex-col gap-4 px-4"
+      className="mx-auto flex w-full max-w-[520px] flex-1 flex-col gap-4 overflow-x-clip px-4"
       style={{
         paddingTop: "max(1rem, env(safe-area-inset-top))",
         paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",

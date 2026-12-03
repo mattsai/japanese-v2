@@ -49,10 +49,12 @@ export function ExamSetup({
   section,
   counts,
   onStart,
+  onClassify,
 }: {
   section: SectionId;
   counts: { all: number; known: number; unknown: number };
   onStart(filter: ExamFilter, size: RoundSize): void;
+  onClassify(): void;
 }) {
   const [filter, setFilter] = useState<ExamFilter>("all");
   const [size, setSize] = useState<RoundSize>(20);
@@ -78,13 +80,24 @@ export function ExamSetup({
               onClick={() => setFilter(f.id)}
             >
               <span className="whitespace-nowrap">{f.label}</span>
-              <span className="text-xs opacity-80">
-                {counts[f.id] === 0 && f.id !== "all" ? "Clasifica primero" : counts[f.id]}
-              </span>
+              <span className="text-xs opacity-80">{counts[f.id]}</span>
             </Chip>
           ))}
         </div>
       </section>
+
+      {(counts.known === 0 || counts.unknown === 0) && (
+        <div data-testid="filter-empty" className="flex flex-col items-center gap-2 rounded-2xl bg-chip p-3 text-center">
+          <p className="text-xs font-bold text-ink-soft">
+            {counts.known === 0 && counts.unknown === 0
+              ? "Para repasar solo lo que sabes (o no), primero clasifica tus palabras."
+              : `Aún no tienes palabras en “${counts.known === 0 ? "Me los sé" : "No me los sé"}”: clasifica más.`}
+          </p>
+          <PuffyButton variant="plain" testId="btn-go-classify" className="min-h-11" onClick={onClassify}>
+            🃏 Ir a Clasificar
+          </PuffyButton>
+        </div>
+      )}
 
       <section className="flex flex-col gap-2">
         <h3 className="text-sm font-extrabold text-ink-soft">¿Cuántas preguntas?</h3>

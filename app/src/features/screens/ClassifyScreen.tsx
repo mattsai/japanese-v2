@@ -142,7 +142,7 @@ export function ClassifyScreen({
         </PuffyCard>
       ) : (
         // -mx/px + overflow-x-clip: the flying card must not create horizontal page scroll.
-        <div className="-mx-6 overflow-x-clip px-6 pt-4">
+        <div className="-mx-4 overflow-x-clip px-4 pt-4">
           <div className="relative h-72">
             <AnimatePresence custom={dir}>
               {visible
