@@ -29,7 +29,7 @@ export function ChoiceGrid({
         const isWrongPick = reveal && answered && c.id === picked && c.id !== correctId;
         const isBlindPick = !reveal && c.id === picked;
         const dim = answered && !isCorrect && !isWrongPick && !isBlindPick;
-        const tone = isBlindPick ? "bg-accent text-white" : isCorrect ? "bg-mint text-ink" : isWrongPick ? "bg-pink text-pink-ink" : "bg-cream text-ink";
+        const tone = isBlindPick ? "bg-accent-strong text-white" : isCorrect ? "bg-mint text-ink" : isWrongPick ? "bg-pink text-pink-ink" : "bg-cream text-ink";
         return (
           <motion.button
             key={c.id}
@@ -41,7 +41,7 @@ export function ChoiceGrid({
             // Staggered pop-in per question; bounce on the right pick. Opacity lives here (not a class) so it can animate.
             initial={{ opacity: 0, y: 14, scale: 0.9 }}
             animate={{
-              opacity: dim ? 0.6 : 1,
+              opacity: dim ? 0.75 : 1,
               y: 0,
               scale: isCorrect && c.id === picked ? [1, 1.12, 0.97, 1] : 1,
             }}

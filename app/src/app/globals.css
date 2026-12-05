@@ -30,6 +30,8 @@
   --color-pink-ink: #b26580;
   --color-mint: #d4ece3;
   --color-chip: #e6f1fa;
+  --color-accent-strong: #3d7cc0;
+  --color-alarm: #d6336c;
 }
 
 @utility puffy {

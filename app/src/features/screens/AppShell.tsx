@@ -305,19 +305,22 @@ export function AppShell() {
     >
       <SkyBackground />
 
-      <header className="flex items-center justify-between gap-3">
-        <button type="button" onClick={home} className="flex flex-col items-start text-left">
-          <h1 className="text-xl font-extrabold whitespace-nowrap text-ink">Kawaii Nihongo owo</h1>
-          <span className="text-xs font-bold text-ink-soft">Narumero</span>
-        </button>
-        <button
-          type="button"
-          onClick={openRedes}
-          className="rounded-full bg-white/85 px-4 py-2 text-xs font-extrabold text-ink-soft shadow-[0_0_0_2px_var(--color-outline)]"
-        >
-          Redes
-        </button>
-      </header>
+      {/* Hidden mid-exam so the status row (counter, mode, exit) sits at the top. */}
+      {screen.name !== "exam" && (
+        <header className="flex items-center justify-between gap-3">
+          <button type="button" onClick={home} className="flex flex-col items-start text-left">
+            <h1 className="text-xl font-extrabold whitespace-nowrap text-ink">Kawaii Nihongo owo</h1>
+            <span className="text-xs font-bold text-ink-soft">Narumero</span>
+          </button>
+          <button
+            type="button"
+            onClick={openRedes}
+            className="rounded-full bg-white/85 px-4 py-2 text-xs font-extrabold text-ink-soft shadow-[0_0_0_2px_var(--color-outline)]"
+          >
+            Redes
+          </button>
+        </header>
+      )}
 
       {/* Hidden mid-exam: switching section would silently drop the round (✕ Salir is the way out). */}
       {screen.name !== "exam" && <SectionTabs active={section} onChange={changeSection} />}

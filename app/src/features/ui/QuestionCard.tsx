@@ -34,11 +34,11 @@ export function QuestionCard({
     <PuffyCard className="flex flex-col items-center gap-2 px-5 py-6 text-center">
       {timer}
       <div data-testid="exam-question" className="flex w-full flex-col items-center gap-2">
-        {q.isRetry && <span className="text-xs font-extrabold text-pink-ink">🔁 Otra vez</span>}
+        {q.isRetry && <span className="rounded-full bg-pink px-3 py-0.5 text-sm font-extrabold text-pink-ink">🔁 Otra vez</span>}
         {q.badges.length > 0 && (
           <div className="flex flex-wrap justify-center gap-1.5">
             {q.badges.map((b) => (
-              <span key={b.label} className="rounded-full bg-chip px-2.5 py-1 text-xs font-bold text-ink-soft">
+              <span key={b.label} className="rounded-full bg-chip px-2.5 py-1 text-xs font-bold text-ink">
                 {b.label}: {b.value}
               </span>
             ))}

@@ -69,6 +69,7 @@ export function ExamScreen({
   const showReading = answered || revealed.includes("reading");
   const nextStep = answered || real ? undefined : steps[hintLevel];
   const timedOut = state.picked === TIMEOUT;
+  const current = Math.min(answered || q.isRetry ? done : done + 1, total);
 
   function pick(choiceId: string) {
     if (state.picked !== null || answeredKey.current === q.key) return;
@@ -89,18 +90,21 @@ export function ExamScreen({
 
   return (
     <div className="flex flex-col gap-4 pb-56">
-      <div className="flex items-center gap-3">
-        <span className="text-sm font-extrabold whitespace-nowrap text-ink-soft">
-          {Math.min(answered || q.isRetry ? done : done + 1, total)} / {total}
+      <div className="flex items-center gap-2">
+        <span className="text-base font-extrabold whitespace-nowrap tabular-nums text-ink">
+          {current} / {total}
         </span>
-        <div className="flex-1">
-          <ProgressBar value={done} max={total} />
+        <div className="min-w-8 flex-1">
+          <ProgressBar value={current} max={total} />
         </div>
+        <span data-testid="exam-mode-chip" className="rounded-full bg-chip px-2 py-0.5 text-xs font-extrabold whitespace-nowrap text-ink">
+          {real ? "🎯 Real" : "📖 Práctica"} · {timeLimit > 0 ? `${timeLimit}s` : "🌸"}
+        </span>
         <button
           type="button"
           data-testid="btn-exit"
           onClick={onExit}
-          className="rounded-full px-2 py-1 text-sm font-extrabold whitespace-nowrap text-ink-soft"
+          className="rounded-full px-1 py-1 text-sm font-extrabold whitespace-nowrap text-ink"
         >
           ✕ Salir
         </button>
@@ -199,7 +203,7 @@ export function ExamScreen({
   );
 }
 
-/** Countdown at the top of the question card: shrinking bar + seconds left, pink and pulsing in the last ~30%.
+/** Countdown at the top of the question card: shrinking bar + seconds left, alarm-red and pulsing (scale) in the last ~30%.
  *  Fires onTimeout at 0; freezes (keeps showing what was left) once `running` turns off. */
 function TimerBar({ seconds, running, onTimeout }: { seconds: number; running: boolean; onTimeout(): void }) {
   // The latest callback, so the timer never fires a stale one after a re-render.
@@ -234,16 +238,14 @@ function TimerBar({ seconds, running, onTimeout }: { seconds: number; running: b
       <div className="h-3.5 flex-1 overflow-hidden rounded-full bg-chip shadow-[0_0_0_2px_var(--color-outline)]">
         <motion.div
           data-testid="timer-fill"
-          className={`h-full origin-left rounded-full transition-colors ${late ? "bg-pink-ink" : "bg-accent"}`}
+          className={`h-full origin-left rounded-full transition-colors ${late ? "bg-alarm" : "bg-accent-strong"}`}
           style={{ scaleX: ratio }}
-          animate={pulse ? { opacity: [1, 0.55] } : { opacity: 1 }}
-          transition={{ duration: 0.5, repeat: pulse ? Infinity : 0, repeatType: "reverse" }}
         />
       </div>
       <motion.span
         data-testid="timer-secs"
-        className={`w-9 text-right text-base font-extrabold tabular-nums ${late ? "text-pink-ink" : "text-ink-soft"}`}
-        animate={pulse ? { scale: [1, 1.2] } : { scale: 1 }}
+        className={`w-11 text-right text-lg font-extrabold tabular-nums ${late ? "text-alarm" : "text-ink"}`}
+        animate={pulse ? { scale: [1, 1.08] } : { scale: 1 }}
         transition={{ duration: 0.5, repeat: pulse ? Infinity : 0, repeatType: "reverse" }}
       >
         {secs}s

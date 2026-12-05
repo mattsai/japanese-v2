@@ -10,10 +10,10 @@ export function ProgressBar({ value, max }: { value: number; max: number }) {
       aria-valuemin={0}
       aria-valuemax={max}
       aria-valuenow={value}
-      className="h-3 overflow-hidden rounded-[9px] bg-white shadow-[0_0_0_2px_var(--color-outline)]"
+      className="h-3 overflow-hidden rounded-[9px] bg-chip shadow-[0_0_0_2px_var(--color-outline)]"
     >
       <motion.div
-        className="h-full origin-left bg-linear-to-r from-accent-soft to-accent"
+        className="h-full origin-left bg-accent-strong"
         initial={false}
         animate={{ scaleX: ratio }}
         transition={{ type: "spring", stiffness: 120, damping: 20 }}

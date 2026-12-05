@@ -185,6 +185,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await page.getByTestId("size-10").click();
     await page.getByTestId("btn-start").click();
     await expect(page.getByText(/^1 \/ 10$/)).toBeVisible();
+    await expect(page.getByTestId("exam-mode-chip")).toBeVisible();
+    await expect(page.getByTestId("exam-mode-chip")).toContainText("10s");
     const timer = page.getByTestId("timer");
     await expect(timer).toBeVisible();
     await expect(page.getByTestId("timer-secs")).toHaveText(/^(10|9)s$/);
