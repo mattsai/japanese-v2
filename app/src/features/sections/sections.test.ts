@@ -39,7 +39,8 @@ describe.each(sectionOrder)("section %s", (id) => {
         expect(q.choices.filter((c) => c.id === q.correctChoiceId)).toHaveLength(1);
         expect(q.hint).toBeTruthy();
         expect(q.explanation).toBeTruthy();
-        if (id !== "verbs") {
+        // verbs: choices are forms; n5: own checks in n5.test.ts (choice ids aren't item ids).
+        if (id !== "verbs" && id !== "n5") {
           const answer = byId.get(q.itemId)!;
           const others = q.choices.filter((c) => c.id !== q.correctChoiceId).map((c) => byId.get(c.id)!);
           // No second valid answer: no choice may share any gloss item (e.g. "divertido") with another.

@@ -8,6 +8,7 @@ const TABS: { id: SectionId; label: string; emoji: string }[] = [
   { id: "verbs", label: "Verbos", emoji: "🏃" },
   { id: "adjectives", label: "Adjetivos", emoji: "🌸" },
   { id: "kanji", label: "Kanji", emoji: "🈁" },
+  { id: "n5", label: "N5", emoji: "🎌" },
 ];
 
 export function SectionTabs({

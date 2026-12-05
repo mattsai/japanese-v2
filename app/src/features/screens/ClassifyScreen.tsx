@@ -3,7 +3,7 @@
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { buildClassifyDeck } from "@/features/study-core/deck";
-import type { Knowledge, SectionId, SectionProgress, StudyItem } from "@/features/study-core/types";
+import type { ItemProgress, Knowledge, SectionId, SectionProgress, StudyItem } from "@/features/study-core/types";
 import { ProgressBar } from "@/features/ui/ProgressBar";
 import { PuffyButton } from "@/features/ui/PuffyButton";
 import { PuffyCard } from "@/features/ui/PuffyCard";
@@ -45,17 +45,22 @@ export function ClassifyScreen({
   items,
   progress,
   onMark,
+  onRestore,
   onDone,
 }: {
   section: SectionId;
   items: StudyItem[];
   progress: SectionProgress;
   onMark(id: string, s: Knowledge): void;
+  /** Puts an item's progress back as it was before a decision (undo). */
+  onRestore(id: string, prev: ItemProgress | undefined): void;
   onDone(): void;
 }) {
   const [deck, setDeck] = useState(() => buildClassifyDeck(items, progress));
   const [index, setIndex] = useState(0);
   const [dir, setDir] = useState(1);
+  // Progress of each decided card (by deck position) as it was before the decision.
+  const before = useRef<({ id: string; prev: ItemProgress | undefined } | undefined)[]>([]);
 
   const done = index >= deck.length;
   const known = items.filter((i) => progress[i.id]?.state === "known").length;
@@ -67,21 +72,27 @@ export function ClassifyScreen({
       const item = deck[at];
       if (!item || at !== index) return;
       haptic("light");
+      // Snapshot before marking so undo can put the item back exactly as it was.
+      before.current[at] = { id: item.id, prev: progress[item.id] };
       onMark(item.id, s);
       setDir(s === "known" ? 1 : -1);
       setIndex(at + 1);
     },
-    [deck, index, onMark],
+    [deck, index, onMark, progress],
   );
 
-  // ponytail: undo only re-shows the card; re-deciding overwrites the mark.
-  // dir 0 = the card pushed out of the 2-card window fades instead of flying off.
+  // Undo re-shows the previous card and restores its mark. dir 0 = the card pushed out of the
+  // 2-card window fades instead of flying off.
   const undo = () => {
+    if (index === 0) return;
+    const snap = before.current[index - 1];
+    if (snap) onRestore(snap.id, snap.prev);
     setDir(0);
-    setIndex((i) => Math.max(0, i - 1));
+    setIndex(index - 1);
   };
 
   const reshuffle = () => {
+    before.current = [];
     setDeck(buildClassifyDeck(items, progress));
     setIndex(0);
   };

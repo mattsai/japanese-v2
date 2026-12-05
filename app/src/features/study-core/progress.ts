@@ -2,14 +2,16 @@ import type { ItemProgress, Knowledge, ProgressState, SectionId } from "./types"
 
 export const PROGRESS_KEY = "kawaii-nihongo:progress:v2";
 export const LEGACY_VERB_KEY = "japanese:n5-study-space:verb-knowledge";
+/** Keys from the old app that nothing reads anymore; removed on load. */
+export const OBSOLETE_KEYS = ["japanese:n5-study-space:verb-exam-order", "japanese:n5-prototype:schedules"];
 export type KeyValueStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 const STREAK_TO_KNOW = 3;
-const SECTIONS: SectionId[] = ["verbs", "adjectives", "kanji"];
+const SECTIONS: SectionId[] = ["verbs", "adjectives", "kanji", "n5"];
 const FRESH: ItemProgress = { streak: 0, seen: 0, wrong: 0 };
 
 export function emptyProgress(): ProgressState {
-  return { version: 2, sections: { verbs: {}, adjectives: {}, kanji: {} } };
+  return { version: 2, sections: { verbs: {}, adjectives: {}, kanji: {}, n5: {} } };
 }
 
 function withItem(p: ProgressState, section: SectionId, id: string, item: ItemProgress): ProgressState {
@@ -18,16 +20,25 @@ function withItem(p: ProgressState, section: SectionId, id: string, item: ItemPr
 
 export function markItem(p: ProgressState, section: SectionId, itemId: string, state: Knowledge): ProgressState {
   const prev = p.sections[section][itemId] ?? FRESH;
-  return withItem(p, section, itemId, { ...prev, state, streak: 0 });
+  return withItem(p, section, itemId, { ...prev, state, manual: true, streak: 0 });
+}
+
+/** Puts an item back exactly as it was (undo); `prev` undefined removes it. */
+export function restoreItem(p: ProgressState, section: SectionId, itemId: string, prev: ItemProgress | undefined): ProgressState {
+  if (prev) return withItem(p, section, itemId, prev);
+  const rest = { ...p.sections[section] };
+  delete rest[itemId];
+  return { ...p, sections: { ...p.sections, [section]: rest } };
 }
 
 export function recordAnswer(p: ProgressState, section: SectionId, itemId: string, correct: boolean): ProgressState {
   const prev = p.sections[section][itemId] ?? FRESH;
   if (!correct) {
-    return withItem(p, section, itemId, { state: "unknown", streak: 0, seen: prev.seen + 1, wrong: prev.wrong + 1 });
+    const state = prev.manual ? prev.state : "unknown";
+    return withItem(p, section, itemId, { ...prev, state, streak: 0, seen: prev.seen + 1, wrong: prev.wrong + 1 });
   }
   const streak = prev.streak + 1;
-  const state = streak >= STREAK_TO_KNOW ? "known" : prev.state;
+  const state = !prev.manual && streak >= STREAK_TO_KNOW ? "known" : prev.state;
   return withItem(p, section, itemId, { ...prev, state, streak, seen: prev.seen + 1 });
 }
 
@@ -45,7 +56,9 @@ function normalize(v: unknown): ProgressState | null {
     for (const [id, raw] of Object.entries(sec)) {
       if (!isObj(raw)) continue;
       const state = raw.state === "known" || raw.state === "unknown" ? raw.state : undefined;
-      out.sections[s][id] = { state, streak: num(raw.streak), seen: num(raw.seen), wrong: num(raw.wrong) };
+      const item: ItemProgress = { state, streak: num(raw.streak), seen: num(raw.seen), wrong: num(raw.wrong) };
+      if (raw.manual === true && state) item.manual = true;
+      out.sections[s][id] = item;
     }
   }
   return out;
@@ -56,7 +69,7 @@ function migrateLegacy(raw: string): ProgressState {
   try {
     const old = JSON.parse(raw) as Record<string, unknown>;
     for (const [id, v] of Object.entries(old)) {
-      if (v === "known" || v === "unknown") p.sections.verbs[id] = { state: v, ...FRESH };
+      if (v === "known" || v === "unknown") p.sections.verbs[id] = { state: v, manual: true, ...FRESH };
     }
   } catch {
     // ponytail: unreadable legacy data is dropped
@@ -66,6 +79,7 @@ function migrateLegacy(raw: string): ProgressState {
 
 export function loadProgress(store: KeyValueStore): ProgressState {
   try {
+    for (const k of OBSOLETE_KEYS) store.removeItem(k);
     const raw = store.getItem(PROGRESS_KEY);
     if (raw !== null) {
       try {
@@ -75,8 +89,10 @@ export function loadProgress(store: KeyValueStore): ProgressState {
         // fall through to reset
       }
       // Keep the unreadable value for manual recovery; a failed backup (quota) must not block the reset.
+      // Never overwrite an older backup: the first corruption is the one most likely to hold real progress.
       try {
-        store.setItem(`${PROGRESS_KEY}:corrupt`, raw);
+        const backupKey = `${PROGRESS_KEY}:corrupt`;
+        store.setItem(store.getItem(backupKey) === null ? backupKey : `${backupKey}:${Date.now()}`, raw);
       } catch {
         // ponytail: best-effort backup
       }

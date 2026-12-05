@@ -4,6 +4,7 @@ export const SECTIONS = [
   { id: "verbs", tab: "Verbos" },
   { id: "adjectives", tab: "Adjetivos" },
   { id: "kanji", tab: "Kanji" },
+  { id: "n5", tab: "N5" },
 ] as const;
 
 export async function shot(page: Page, info: TestInfo, name: string) {

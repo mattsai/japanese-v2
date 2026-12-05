@@ -27,4 +27,5 @@ Write-Host "==> APK ready: $apk"
 Write-Host "==> Connect your phone now (USB debugging ON). Waiting for device..."
 & $adb wait-for-device
 & $adb install -r $apk
+if ($LASTEXITCODE -ne 0) { throw "adb install failed (see the error above). Signature mismatch = the phone app was signed with another key." }
 Write-Host "==> Installed. Open 'Kawaii Nihongo' on your phone."

@@ -4,7 +4,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { sections } from "@/features/sections";
 import { buildRound, filterItems, type RoundResult } from "@/features/study-core/exam";
-import type { ExamFilter, ExamQuestion, Knowledge, RoundSize, SectionId } from "@/features/study-core/types";
+import { shuffle } from "@/features/study-core/shuffle";
+import type { ExamFilter, ExamMode, ExamQuestion, ItemProgress, Knowledge, RoundSize, SectionId, TimeLimit } from "@/features/study-core/types";
 import { SectionTabs } from "@/features/ui/SectionTabs";
 import { SkyBackground } from "@/features/ui/SkyBackground";
 import { useProgress } from "@/features/ui/useProgress";
@@ -86,8 +87,8 @@ type Screen =
   | { name: "home" }
   | { name: "classify" }
   | { name: "exam-setup" }
-  | { name: "exam"; round: ExamQuestion[] }
-  | { name: "result"; result: RoundResult }
+  | { name: "exam"; round: ExamQuestion[]; mode: ExamMode; time: TimeLimit }
+  | { name: "result"; result: RoundResult; mode: ExamMode }
   | { name: "marks" };
 
 const DEPTH: Record<Screen["name"], number> = { home: 0, classify: 1, "exam-setup": 1, marks: 1, exam: 2, result: 2 };
@@ -119,7 +120,7 @@ function syncHistory(to: number): void {
 
 export function AppShell() {
   // Single hook instance: a second one would overwrite this one's saves.
-  const { progress, ready, mark, answer } = useProgress();
+  const { progress, ready, mark, answer, restore } = useProgress();
   const [section, setSection] = useState<SectionId>("verbs");
   const [screen, setScreen] = useState<Screen>({ name: "home" });
   const [roundId, setRoundId] = useState(0);
@@ -200,18 +201,25 @@ export function AppShell() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  const startRound = (round: ExamQuestion[]) => {
+  const startRound = (round: ExamQuestion[], mode: ExamMode = "practice", time: TimeLimit = 0) => {
     setRoundId((n) => n + 1);
-    go({ name: "exam", round });
+    go({ name: "exam", round, mode, time });
   };
 
-  const onStart = (filter: ExamFilter, size: RoundSize) => {
+  const onStart = (filter: ExamFilter, size: RoundSize, mode: ExamMode, time: TimeLimit) => {
     const picked = filterItems(items, sectionProgress, filter);
-    startRound(buildRound(def.questions(picked.map((i) => i.id)), size));
+    // A sized round needs at most `size` items: build only their questions (a verb expands to ~21),
+    // not the whole section's, which is slow on low-end phones.
+    const ids = (size === "all" ? picked : shuffle(picked).slice(0, size)).map((i) => i.id);
+    startRound(buildRound(def.questions(ids), size), mode, time);
   };
 
   const onMark = useCallback((id: string, s: Knowledge) => mark(section, id, s), [mark, section]);
   const onAnswer = useCallback((id: string, correct: boolean) => answer(section, id, correct), [answer, section]);
+  const onRestore = useCallback(
+    (id: string, prev: ItemProgress | undefined) => restore(section, id, prev),
+    [restore, section],
+  );
   const home = () => go({ name: "home" });
 
   const changeSection = (id: SectionId) => {
@@ -244,6 +252,7 @@ export function AppShell() {
             items={items}
             progress={sectionProgress}
             onMark={onMark}
+            onRestore={onRestore}
             onDone={() => go({ name: "exam-setup" })}
           />
         );
@@ -254,8 +263,10 @@ export function AppShell() {
           <ExamScreen
             key={roundId}
             round={screen.round}
+            mode={screen.mode}
+            timeLimit={screen.time}
             onAnswer={onAnswer}
-            onFinish={(result) => go({ name: "result", result })}
+            onFinish={(result) => go({ name: "result", result, mode: screen.mode })}
             onExit={home}
           />
         );
@@ -263,6 +274,7 @@ export function AppShell() {
         return (
           <ResultScreen
             result={screen.result}
+            mode={screen.mode}
             total={screen.result.correct + screen.result.wrong}
             failedLabels={screen.result.wrongItemIds.map(labelOf)}
             onRetryWrong={() => {
@@ -307,7 +319,8 @@ export function AppShell() {
         </button>
       </header>
 
-      <SectionTabs active={section} onChange={changeSection} />
+      {/* Hidden mid-exam: switching section would silently drop the round (✕ Salir is the way out). */}
+      {screen.name !== "exam" && <SectionTabs active={section} onChange={changeSection} />}
 
       <main className="relative flex-1">
         {!ready ? (

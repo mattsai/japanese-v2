@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { emptyProgress, loadProgress, markItem, recordAnswer, saveProgress } from "@/features/study-core/progress";
-import type { Knowledge, ProgressState, SectionId } from "@/features/study-core/types";
+import { emptyProgress, loadProgress, markItem, recordAnswer, restoreItem, saveProgress } from "@/features/study-core/progress";
+import type { ItemProgress, Knowledge, ProgressState, SectionId } from "@/features/study-core/types";
 
 function storage(): Storage | null {
   try {
@@ -22,6 +22,7 @@ export function useProgress(): {
   ready: boolean;
   mark(section: SectionId, id: string, s: Knowledge): void;
   answer(section: SectionId, id: string, correct: boolean): void;
+  restore(section: SectionId, id: string, prev: ItemProgress | undefined): void;
 } {
   const [progress, setProgress] = useState(emptyProgress);
   const [ready, setReady] = useState(false);
@@ -50,5 +51,9 @@ export function useProgress(): {
     setProgress((p) => recordAnswer(p, section, id, correct));
   }, []);
 
-  return { progress, ready, mark, answer };
+  const restore = useCallback((section: SectionId, id: string, prev: ItemProgress | undefined) => {
+    setProgress((p) => restoreItem(p, section, id, prev));
+  }, []);
+
+  return { progress, ready, mark, answer, restore };
 }

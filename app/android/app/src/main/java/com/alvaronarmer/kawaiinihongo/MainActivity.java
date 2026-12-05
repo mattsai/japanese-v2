@@ -40,8 +40,9 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
-        settings.setAllowFileAccess(true);
-        settings.setAllowContentAccess(true);
+        // Every asset is served by LocalAssetClient.shouldInterceptRequest; no file:// or content:// needed.
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
 
         setContentView(webView);
         webView.loadUrl(APP_URL);
@@ -113,13 +114,22 @@ public class MainActivity extends Activity {
             return openExternally(Uri.parse(url));
         }
 
-        /** Links outside the bundled app (Instagram, GitHub, PayPal...) go to the system browser/app. */
+        /**
+         * Links outside the bundled app (Instagram, GitHub, PayPal...) go to the system browser/app.
+         * Only http(s) is handed out; other schemes (intent:, file:, tel:...) are dropped.
+         */
         private boolean openExternally(Uri uri) {
-            if (APP_HOST.equals(uri.getHost())) {
+            String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.US);
+            if ("https".equals(scheme) && APP_HOST.equals(uri.getHost())) {
                 return false;
             }
+            if (!"https".equals(scheme) && !"http".equals(scheme)) {
+                return true;
+            }
             try {
-                activity.startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                intent.addCategory(Intent.CATEGORY_BROWSABLE);
+                activity.startActivity(intent);
             } catch (ActivityNotFoundException ignored) {
                 // No app can handle the link; stay in the app rather than navigating away.
             }
@@ -136,6 +146,10 @@ public class MainActivity extends Activity {
             String path = request.getUrl().getPath();
             if (path == null || "/".equals(path)) {
                 path = "/index.html";
+            }
+            if (path.contains("..")) {
+                // Never resolve outside assets/public.
+                return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, null);
             }
 
             return openAsset(path);

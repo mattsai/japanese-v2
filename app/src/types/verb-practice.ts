@@ -1,5 +1,3 @@
-export type VerbPracticeKind = "meaning" | "conjugation";
-
 export type VerbFormTarget =
   | "present-future"
   | "past"
@@ -21,12 +19,6 @@ export type VerbFormTarget =
 export type VerbPoliteness = "formal" | "informal";
 
 export type VerbGroup = "ichidan" | "godan" | "irregular";
-
-export type VerbPracticeChoice = {
-  id: string;
-  text: string;
-  isCorrect: boolean;
-};
 
 export type VerbFormPair = {
   formal: string;
@@ -67,27 +59,4 @@ export type VerbCatalogEntry = {
   };
   explanation: Partial<Record<VerbFormTarget | "meaning", string>>;
   tags: string[];
-};
-
-export type VerbPracticeQuestion = {
-  id: string;
-  kind: VerbPracticeKind;
-  verbId: string;
-  promptEs: string;
-  target?: VerbFormTarget;
-  politeness?: VerbPoliteness;
-  choices: VerbPracticeChoice[];
-  correctAnswer: string;
-  hint: string;
-  explanation: string;
-  tags: string[];
-};
-
-export type VerbPracticeGenerationOptions = {
-  verbId?: string;
-  kind?: VerbPracticeKind;
-  target?: VerbFormTarget;
-  politeness?: VerbPoliteness;
-  choiceCount?: number;
-  seed?: number;
 };

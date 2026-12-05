@@ -3,6 +3,10 @@
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { useEffect } from "react";
 import type { RoundResult } from "@/features/study-core/exam";
+import type { ExamMode } from "@/features/study-core/types";
+
+/** ponytail: a single pass mark; the real JLPT also has per-section minimums, add them if this grows into a full mock. */
+export const PASS_PCT = 60;
 import { PuffyButton } from "@/features/ui/PuffyButton";
 import { PuffyCard } from "@/features/ui/PuffyCard";
 
@@ -14,6 +18,7 @@ function message(pct: number): string {
 
 export function ResultScreen({
   result,
+  mode = "practice",
   total,
   failedLabels,
   onRetryWrong,
@@ -21,6 +26,7 @@ export function ResultScreen({
   onHome,
 }: {
   result: RoundResult;
+  mode?: ExamMode;
   total: number;
   /** Display labels for result.wrongItemIds (same order); falls back to the ids. */
   failedLabels?: string[];
@@ -43,11 +49,50 @@ export function ResultScreen({
     <PuffyCard className="flex flex-col items-center gap-4 p-6 text-center">
       <div data-testid="exam-result" className="flex flex-col items-center gap-1">
         <motion.span className="text-6xl font-extrabold text-accent">{shownText}</motion.span>
-        <p className="text-xl font-extrabold">{message(pct)}</p>
+        {mode === "real" ? (
+          <motion.p
+            data-testid="exam-verdict"
+            initial={{ scale: 0, rotate: -12 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ type: "spring", stiffness: 300, damping: 12, delay: 1.1 }}
+            className={`rounded-full px-4 py-1 text-xl font-extrabold ${pct >= PASS_PCT ? "bg-mint text-ink" : "bg-pink text-pink-ink"}`}
+          >
+            {pct >= PASS_PCT ? "合格 ¡Aprobado! 🎉" : `不合格 · Suspenso (necesitas ${PASS_PCT}%)`}
+          </motion.p>
+        ) : (
+          <p className="text-xl font-extrabold">{message(pct)}</p>
+        )}
         <p className="text-sm font-bold text-ink-soft">
           {result.correct} de {total} a la primera
         </p>
       </div>
+
+      {(result.byKind?.length ?? 0) > 1 && (
+        <div data-testid="exam-breakdown" className="flex w-full flex-col gap-2">
+          <h3 className="text-sm font-extrabold text-ink-soft">Por tipo</h3>
+          {[...result.byKind!]
+            .sort((a, b) => a.correct / a.total - b.correct / b.total)
+            .map((k, i) => {
+              const p = Math.round((k.correct / k.total) * 100);
+              return (
+                <div key={k.kind} className="flex items-center gap-2 text-left text-xs font-bold">
+                  <span className="w-32 shrink-0 truncate">{k.kind}</span>
+                  <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-chip">
+                    <motion.div
+                      className={`h-full rounded-full ${p >= PASS_PCT ? "bg-accent" : "bg-pink-ink"}`}
+                      initial={{ width: 0 }}
+                      animate={{ width: `${p}%` }}
+                      transition={{ duration: 0.8, delay: 0.3 + i * 0.08, ease: "easeOut" }}
+                    />
+                  </div>
+                  <span className="w-10 shrink-0 text-right whitespace-nowrap">
+                    {k.correct}/{k.total}
+                  </span>
+                </div>
+              );
+            })}
+        </div>
+      )}
 
       {failed.length > 0 && (
         <div className="flex w-full flex-col gap-2">

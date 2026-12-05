@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  createVerbPracticeQuestion,
-  createVerbPracticeSet,
-  getVerbById,
-  getVerbCatalog,
-  getVerbForm,
-} from "./generator";
+import { getVerbCatalog, getVerbForm } from "./generator";
+
+const getVerbById = (id: string) => getVerbCatalog().find((v) => v.id === id);
 
 describe("verb-practice generator", () => {
   it("exposes the required N5 starter catalog", () => {
@@ -56,41 +52,4 @@ describe("verb-practice generator", () => {
     expect(getVerbForm(nomu!, "te-mo-ii")).toBe("飲んでもいいです");
   });
 
-  it("creates a Spanish meaning question with one correct answer and hint metadata", () => {
-    const question = createVerbPracticeQuestion({
-      verbId: "verb-taberu",
-      kind: "meaning",
-      seed: 10,
-    });
-
-    expect(question.promptEs).toContain("Que significa");
-    expect(question.correctAnswer).toBe("comer");
-    expect(question.hint).toContain("significa comer");
-    expect(question.choices.filter((choice) => choice.isCorrect)).toHaveLength(1);
-    expect(question.choices.map((choice) => choice.text)).toContain("comer");
-  });
-
-  it("creates a deterministic conjugation question for te-form without politeness", () => {
-    const question = createVerbPracticeQuestion({
-      verbId: "verb-iku",
-      kind: "conjugation",
-      target: "te-form",
-      politeness: "formal",
-      seed: 3,
-    });
-
-    expect(question.promptEs).toContain("forma te");
-    expect(question.politeness).toBeUndefined();
-    expect(question.correctAnswer).toBe("行って");
-    expect(question.hint).toContain("excepción");
-    expect(question.choices.filter((choice) => choice.isCorrect)).toHaveLength(1);
-  });
-
-  it("builds repeatable practice sets from a seed", () => {
-    const first = createVerbPracticeSet(3, { seed: 5 });
-    const second = createVerbPracticeSet(3, { seed: 5 });
-
-    expect(first).toEqual(second);
-    expect(first).toHaveLength(3);
-  });
 });

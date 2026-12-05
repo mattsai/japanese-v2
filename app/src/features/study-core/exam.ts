@@ -7,6 +7,8 @@ export type RoundResult = {
   wrongItemIds: string[];
   /** Base question keys answered wrong on the first attempt (one verb item has many forms). */
   wrongKeys: string[];
+  /** First-attempt score per question type (verb tense, 文法, …), for the weak-spot breakdown. */
+  byKind?: { kind: string; correct: number; total: number }[];
 };
 
 export function filterItems(items: StudyItem[], progress: SectionProgress, filter: ExamFilter): StudyItem[] {

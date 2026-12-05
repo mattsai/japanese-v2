@@ -14,7 +14,7 @@ describe.each(sectionOrder)("fit limits: %s", (id) => {
   });
 
   it(`every Japanese prompt is <= ${MAX_JA_PROMPT} chars`, () => {
-    const tooLong = questions.filter((q) => q.promptLang === "ja" && q.prompt.length > MAX_JA_PROMPT);
+    const tooLong = questions.filter((q) => q.promptLang === "ja" && q.promptStyle !== "sentence" && q.prompt.length > MAX_JA_PROMPT);
     expect(tooLong.map((q) => q.prompt)).toEqual([]);
   });
 });

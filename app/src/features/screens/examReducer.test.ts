@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExamQuestion } from "@/features/study-core/types";
-import { examReducer, initExamState, isFinished, toResult } from "./examReducer";
+import { examReducer, initExamState, isFinished, TIMEOUT, toResult } from "./examReducer";
 
 function q(id: string): ExamQuestion {
   return {
@@ -66,7 +66,7 @@ describe("examReducer", () => {
     s = examReducer(s, { type: "pick", choiceId: "ok", rng }); // retry right: ignored for result
     s = examReducer(s, { type: "next" });
     expect(isFinished(s)).toBe(true);
-    expect(toResult(s)).toEqual({ correct: 1, wrong: 1, wrongItemIds: ["a"], wrongKeys: ["q-a"] });
+    expect(toResult(s)).toMatchObject({ correct: 1, wrong: 1, wrongItemIds: ["a"], wrongKeys: ["q-a"] });
   });
 
   it("does not requeue a retry again", () => {
@@ -75,7 +75,7 @@ describe("examReducer", () => {
     s = examReducer(s, { type: "next" });
     s = examReducer(s, { type: "pick", choiceId: "bad", rng });
     expect(s.round).toHaveLength(2);
-    expect(toResult(s)).toEqual({ correct: 0, wrong: 1, wrongItemIds: ["a"], wrongKeys: ["q-a"] });
+    expect(toResult(s)).toMatchObject({ correct: 0, wrong: 1, wrongItemIds: ["a"], wrongKeys: ["q-a"] });
   });
 
   it("reports the exact failed question keys so a retry round only repeats those forms", () => {
@@ -94,5 +94,31 @@ describe("examReducer", () => {
     const r = toResult(s);
     expect(r.wrongItemIds).toEqual(["taberu", "nomu"]);
     expect(r.wrongKeys).toEqual(["taberu:te", "q-nomu"]);
+  });
+
+  it("real mode never requeues a wrong answer", () => {
+    let s = initExamState(round, "real");
+    s = examReducer(s, { type: "pick", choiceId: "bad", rng });
+    expect(s.round).toHaveLength(5);
+    expect(s.firstAttempt).toEqual({ "q-a": false });
+  });
+
+  it("a timeout counts as a wrong first attempt", () => {
+    let s = initExamState(round.slice(0, 1));
+    s = examReducer(s, { type: "pick", choiceId: TIMEOUT, rng });
+    expect(s.firstAttempt).toEqual({ "q-a": false });
+  });
+
+  it("breaks the score down by question kind", () => {
+    const kinds = [{ ...q("a"), kind: "文法" }, { ...q("b"), kind: "文法" }, { ...q("c"), kind: "語彙" }];
+    let s = initExamState(kinds, "real");
+    for (const choiceId of ["ok", "bad", "ok"]) {
+      s = examReducer(s, { type: "pick", choiceId, rng });
+      s = examReducer(s, { type: "next" });
+    }
+    expect(toResult(s).byKind).toEqual([
+      { kind: "文法", correct: 1, total: 2 },
+      { kind: "語彙", correct: 1, total: 1 },
+    ]);
   });
 });

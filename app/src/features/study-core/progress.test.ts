@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  LEGACY_VERB_KEY, PROGRESS_KEY, emptyProgress, loadProgress, markItem, recordAnswer, saveProgress,
+  LEGACY_VERB_KEY, OBSOLETE_KEYS, PROGRESS_KEY, emptyProgress, loadProgress, markItem, recordAnswer, restoreItem, saveProgress,
   type KeyValueStore,
 } from "./progress";
 
@@ -31,7 +31,7 @@ describe("recordAnswer", () => {
     expect(p.sections.verbs.a).toEqual({ state: "unknown", streak: 0, seen: 1, wrong: 1 });
   });
   it("3 correct in a row from unknown -> known", () => {
-    let p = markItem(emptyProgress(), "verbs", "a", "unknown");
+    let p = recordAnswer(emptyProgress(), "verbs", "a", false);
     for (let i = 0; i < 3; i++) p = recordAnswer(p, "verbs", "a", true);
     expect(p.sections.verbs.a.state).toBe("known");
     expect(p.sections.verbs.a.streak).toBe(3);
@@ -46,7 +46,47 @@ describe("recordAnswer", () => {
   });
 });
 
+describe("manual marks win over exam answers", () => {
+  it("a wrong answer never flips a manually known item", () => {
+    const p = recordAnswer(markItem(emptyProgress(), "verbs", "a", "known"), "verbs", "a", false);
+    expect(p.sections.verbs.a).toMatchObject({ state: "known", manual: true, seen: 1, wrong: 1, streak: 0 });
+  });
+  it("a correct streak never flips a manually unknown item", () => {
+    let p = markItem(emptyProgress(), "verbs", "a", "unknown");
+    for (let i = 0; i < 5; i++) p = recordAnswer(p, "verbs", "a", true);
+    expect(p.sections.verbs.a).toMatchObject({ state: "unknown", streak: 5, seen: 5 });
+  });
+  it("manual survives a save/load round trip", () => {
+    const s = memStore();
+    saveProgress(s, markItem(emptyProgress(), "kanji", "k", "known"));
+    expect(loadProgress(s).sections.kanji.k.manual).toBe(true);
+  });
+});
+
+describe("restoreItem", () => {
+  it("puts the previous value back, or removes a new item", () => {
+    const base = markItem(emptyProgress(), "verbs", "a", "unknown");
+    const prev = base.sections.verbs.a;
+    const marked = markItem(base, "verbs", "a", "known");
+    expect(restoreItem(marked, "verbs", "a", prev).sections.verbs.a).toEqual(prev);
+    const fresh = markItem(emptyProgress(), "verbs", "b", "known");
+    expect(restoreItem(fresh, "verbs", "b", undefined).sections.verbs).toEqual({});
+    expect(fresh.sections.verbs.b).toBeDefined(); // input untouched
+  });
+});
+
 describe("loadProgress / saveProgress", () => {
+  it("removes obsolete keys from the old app", () => {
+    const s = memStore(Object.fromEntries(OBSOLETE_KEYS.map((k) => [k, "x"])));
+    loadProgress(s);
+    for (const k of OBSOLETE_KEYS) expect(s.map.has(k)).toBe(false);
+  });
+  it("a second corruption never overwrites the first backup", () => {
+    const s = memStore({ [PROGRESS_KEY]: "{second", [`${PROGRESS_KEY}:corrupt`]: "{first" });
+    loadProgress(s);
+    expect(s.map.get(`${PROGRESS_KEY}:corrupt`)).toBe("{first");
+    expect([...s.map.values()]).toContain("{second");
+  });
   it("missing -> empty", () => {
     expect(loadProgress(memStore())).toEqual(emptyProgress());
   });
@@ -69,7 +109,7 @@ describe("loadProgress / saveProgress", () => {
   it("migrates legacy verb knowledge", () => {
     const s = memStore({ [LEGACY_VERB_KEY]: '{"taberu":"known","nomu":"unknown"}' });
     const p = loadProgress(s);
-    expect(p.sections.verbs.taberu).toEqual({ state: "known", streak: 0, seen: 0, wrong: 0 });
+    expect(p.sections.verbs.taberu).toEqual({ state: "known", manual: true, streak: 0, seen: 0, wrong: 0 });
     expect(p.sections.verbs.nomu.state).toBe("unknown");
     expect(s.map.has(LEGACY_VERB_KEY)).toBe(false);
     expect(JSON.parse(s.map.get(PROGRESS_KEY)!).version).toBe(2);

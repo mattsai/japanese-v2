@@ -1,6 +1,7 @@
-export type SectionId = "verbs" | "adjectives" | "kanji";
+export type SectionId = "verbs" | "adjectives" | "kanji" | "n5";
 export type Knowledge = "known" | "unknown";
-export type ItemProgress = { state?: Knowledge; streak: number; seen: number; wrong: number };
+/** `manual`: the user chose `state` (Classify / Mis marcas); exam answers then never override it. */
+export type ItemProgress = { state?: Knowledge; manual?: boolean; streak: number; seen: number; wrong: number };
 export type SectionProgress = Record<string, ItemProgress>;
 export type ProgressState = { version: 2; sections: Record<SectionId, SectionProgress> };
 export type StudyItem = {
@@ -23,6 +24,12 @@ export type ExamQuestion = {
   promptReading?: string;
   promptRomaji?: string;
   promptLang: "ja" | "es";
+  /** "sentence": a wrapping JLPT-style sentence; 【word】 is underlined, （　） is the blank. */
+  promptStyle?: "sentence";
+  /** Always-visible line under the prompt (e.g. the Spanish translation that makes a blank unambiguous). */
+  promptNote?: string;
+  /** Question type for the results breakdown (defaults to the first badge's value). */
+  kind?: string;
   badges: { label: string; value: string }[];
   choices: ExamChoice[];
   correctChoiceId: string;
@@ -31,5 +38,8 @@ export type ExamQuestion = {
   isRetry?: boolean;
 };
 export type ExamFilter = "all" | "known" | "unknown";
-export type RoundSize = 10 | 20 | "all";
+export type RoundSize = number | "all";
+export type ExamMode = "practice" | "real";
+/** Seconds per question; 0 = no timer. */
+export type TimeLimit = 0 | 10 | 5;
 export type Rng = () => number;

@@ -43,7 +43,7 @@ function limitCases(): Case[] {
   const byLength = (a: string, b: string) => b.length - a.length;
   const longest = labels.sort(byLength).slice(0, 4);
   const longestShort = labels.filter((l) => l.length <= MAX_JA_TWO_COLUMN).slice(0, 4);
-  const longestPrompt = all.filter((q) => q.promptLang === "ja").map((q) => q.prompt).sort(byLength)[0] ?? "";
+  const longestPrompt = all.filter((q) => q.promptLang === "ja" && q.promptStyle !== "sentence").map((q) => q.prompt).sort(byLength)[0] ?? "";
   return [
     { q: synthetic("limit-1col", wide(MAX_JA_PROMPT)), choices: ja([1, 2, 3, 4].map(() => wide(MAX_JA_ONE_COLUMN))) },
     { q: synthetic("limit-2col", wide(MAX_JA_PROMPT)), choices: ja([1, 2, 3, 4].map(() => wide(MAX_JA_TWO_COLUMN))) },
@@ -78,7 +78,7 @@ export default function Harness() {
     <div className="mx-auto flex w-full max-w-[520px] flex-col gap-6 px-4 py-4" data-total={total}>
       {cases.map(({ q, choices }) => (
         <div key={q.key} data-testid="harness-case" data-key={q.key} className="flex flex-col gap-4">
-          <QuestionCard q={q} showReading showHint={false} />
+          <QuestionCard q={q} showKana showRomaji showHint={false} />
           <ChoiceGrid choices={choices} correctId={q.correctChoiceId} picked={null} onPick={noop} />
         </div>
       ))}

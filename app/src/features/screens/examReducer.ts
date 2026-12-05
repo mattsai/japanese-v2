@@ -1,5 +1,8 @@
 import { requeueWrong, type RoundResult } from "@/features/study-core/exam";
-import type { ExamQuestion, Rng } from "@/features/study-core/types";
+import type { ExamMode, ExamQuestion, Rng } from "@/features/study-core/types";
+
+/** Choice id recorded when the timer runs out: never a real choice, so it always counts as wrong. */
+export const TIMEOUT = "__timeout__";
 
 export type ExamState = {
   round: ExamQuestion[];
@@ -8,14 +11,16 @@ export type ExamState = {
   /** Keyed by question key without "#retry"; only the first answer counts. */
   firstAttempt: Record<string, boolean>;
   streak: number;
+  /** Real mode: no retries of wrong answers. */
+  mode: ExamMode;
 };
 
 export type ExamAction = { type: "pick"; choiceId: string; rng?: Rng } | { type: "next" };
 
 const baseKey = (key: string) => key.replace(/#retry$/, "");
 
-export function initExamState(round: ExamQuestion[]): ExamState {
-  return { round, index: 0, picked: null, firstAttempt: {}, streak: 0 };
+export function initExamState(round: ExamQuestion[], mode: ExamMode = "practice"): ExamState {
+  return { round, index: 0, picked: null, firstAttempt: {}, streak: 0, mode };
 }
 
 export function examReducer(state: ExamState, action: ExamAction): ExamState {
@@ -31,7 +36,7 @@ export function examReducer(state: ExamState, action: ExamAction): ExamState {
     ...state,
     picked: action.choiceId,
     firstAttempt,
-    round: correct ? state.round : requeueWrong(state.round, state.index, action.rng),
+    round: correct || state.mode === "real" ? state.round : requeueWrong(state.round, state.index, action.rng),
     streak: correct ? state.streak + 1 : 0,
   };
 }
@@ -46,5 +51,12 @@ export function toResult(state: ExamState): RoundResult {
   const wrongKeys = entries.filter(([, ok]) => !ok).map(([key]) => key);
   const wrongItemIds = [...new Set(wrongKeys.map((key) => itemOf.get(key) ?? key))];
   const correct = entries.filter(([, ok]) => ok).length;
-  return { correct, wrong: entries.length - correct, wrongItemIds, wrongKeys };
+  const kindOf = new Map(state.round.map((q) => [baseKey(q.key), q.kind ?? q.badges[0]?.value ?? q.section]));
+  const byKind = new Map<string, { kind: string; correct: number; total: number }>();
+  for (const [key, ok] of entries) {
+    const kind = kindOf.get(key) ?? "?";
+    const k = byKind.get(kind) ?? { kind, correct: 0, total: 0 };
+    byKind.set(kind, { kind, correct: k.correct + (ok ? 1 : 0), total: k.total + 1 });
+  }
+  return { correct, wrong: entries.length - correct, wrongItemIds, wrongKeys, byKind: [...byKind.values()] };
 }

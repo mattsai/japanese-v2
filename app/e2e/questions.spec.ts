@@ -38,6 +38,7 @@ const RUNS = [
   { section: "adjectives", rng: 0.9 },
   { section: "kanji", rng: 0.1 },
   { section: "kanji", rng: 0.9 },
+  { section: "n5", rng: 0.1 }, // n5 has no direction coin; one run renders every sentence once
 ];
 
 for (const { section, rng } of RUNS) {
